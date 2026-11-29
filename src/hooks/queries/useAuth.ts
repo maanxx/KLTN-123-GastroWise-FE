@@ -5,7 +5,9 @@ import type { User } from '@/stores/useAuthStore';
 
 interface LoginResponse {
   user: User;
-  token: string;
+  token?: string;
+  accessToken?: string;
+  refreshToken?: string;
 }
 
 export const useLoginMutation = () => {

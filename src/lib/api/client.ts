@@ -2,6 +2,7 @@ import axios from 'axios';
 
 import { APP_CONFIG } from '@/lib/constants';
 import { AppError, ERROR_MESSAGES } from '@/lib/errors';
+import { getClientGatewayBaseUrl } from '@/lib/api/config';
 import { getAuthToken, removeAuthToken } from '@/lib/utils/storage';
 
 /**
@@ -9,7 +10,7 @@ import { getAuthToken, removeAuthToken } from '@/lib/utils/storage';
  * Base URL lấy từ biến môi trường, KHÔNG hardcode
  */
 export const apiClient = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_GATEWAY_URL ,
+  baseURL: getClientGatewayBaseUrl(),
   timeout: APP_CONFIG.API_TIMEOUT,
   headers: {
     'Content-Type': 'application/json',
@@ -22,7 +23,7 @@ export const apiClient = axios.create({
  */
 apiClient.interceptors.request.use(
   (config) => {
-    const token = getAuthToken() || localStorage.getItem('token');
+    const token = getAuthToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

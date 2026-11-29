@@ -39,7 +39,7 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
 
   useEffect(() => {
     if (favorites) {
-      setIsFavorited(favorites.some(f => f.id === rId));
+      setIsFavorited(favorites.some((f: any) => (f.id || f._id) === rId));
     } else {
       setIsFavorited(isLocalFavorite);
     }
@@ -59,14 +59,20 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
     });
 
     setIsFavorited(newFavState);
-    if (newFavState) {
+    if (isAuthenticated) {
+      toggleMutation.mutate(rId, {
+        onSuccess: (data) => {
+          toast.success(data?.message || (newFavState ? `Đã thêm "${name}" vào danh sách Yêu thích!` : `Đã xoá "${name}" khỏi danh sách Yêu thích.`));
+        },
+        onError: () => {
+          setIsFavorited(!newFavState);
+          toast.error('Không thể đồng bộ mục Yêu thích với máy chủ.');
+        },
+      });
+    } else if (newFavState) {
       toast.success(`Đã thêm "${name}" vào danh sách Yêu thích!`);
     } else {
       toast.info(`Đã xoá "${name}" khỏi danh sách Yêu thích.`);
-    }
-
-    if (isAuthenticated) {
-      toggleMutation.mutate(rId);
     }
   };
   const placeholderImage = `https://picsum.photos/seed/${rId}/600/400`;

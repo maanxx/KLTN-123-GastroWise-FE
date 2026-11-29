@@ -1,11 +1,14 @@
 // app/lib/api.ts
 import axios from "axios";
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_GATEWAY_URL
+import { getClientGatewayBaseUrl } from "@/lib/api/config";
+import { getAuthToken, removeAuthToken } from "@/lib/utils/storage";
+
+const API_URL = getClientGatewayBaseUrl();
 
 const api = axios.create({
   baseURL: API_URL,
+  timeout: 15000,
 });
 
 api.interceptors.request.use(
@@ -13,13 +16,32 @@ api.interceptors.request.use(
     if (config.url === "/auth/login" || config.url === "/auth/register") {
       return config;
     }
-    const token = localStorage.getItem("accessToken");
+    const token = getAuthToken();
     if (token) {
       config.headers["Authorization"] = `Bearer ${token}`;
     }
     return config;
   },
   (error) => Promise.reject(error)
+);
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const reqUrl = String(error?.config?.url || "");
+    if (
+      status === 401 &&
+      !reqUrl.includes("/auth/login") &&
+      typeof window !== "undefined"
+    ) {
+      removeAuthToken();
+      if (!window.location.pathname.startsWith("/login")) {
+        window.location.href = "/login";
+      }
+    }
+    return Promise.reject(error);
+  }
 );
 
 export const getTopRatedRestaurants = async (limit: number = 10) => {

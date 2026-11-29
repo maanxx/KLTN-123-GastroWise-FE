@@ -1,8 +1,15 @@
 import axios from "axios";
 
+import { getClientGatewayBaseUrl } from "@/lib/api/config";
+import {
+  broadcastAuthEvent,
+  getAuthToken,
+  removeAuthToken,
+} from "@/lib/utils/storage";
+
 export const axiosClient = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_GATEWAY_URL,
-  timeout: 10000,
+  baseURL: getClientGatewayBaseUrl(),
+  timeout: 15000,
   headers: {
     "Content-Type": "application/json",
   },
@@ -10,8 +17,8 @@ export const axiosClient = axios.create({
 
 axiosClient.interceptors.request.use(
   (config) => {
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('token');
+    if (typeof window !== "undefined") {
+      const token = getAuthToken();
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
       }
@@ -29,20 +36,20 @@ axiosClient.interceptors.response.use(
   },
   async (error) => {
     if (error.response?.status === 403) {
-      const msg = error.response?.data?.message || '';
-      if (msg.toLowerCase().includes('khóa') || msg.toLowerCase().includes('banned')) {
+      const msg = error.response?.data?.message || "";
+      if (msg.toLowerCase().includes("khóa") || msg.toLowerCase().includes("banned")) {
         if (typeof window !== "undefined") {
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
-          alert(msg || 'Tài khoản của bạn đã bị khóa bởi Quản trị viên do vi phạm điều khoản.');
+          removeAuthToken();
+          alert(msg || "Tài khoản của bạn đã bị khóa bởi Quản trị viên do vi phạm điều khoản.");
           window.location.href = "/login";
         }
       }
     }
     if (error.response?.status === 401) {
-      if (typeof window !== "undefined") {
-        localStorage.removeItem('token');
-        if (window.location.pathname !== "/login") {
+      const reqUrl = String(error.config?.url || "");
+      if (typeof window !== "undefined" && !reqUrl.includes("/auth/login")) {
+        removeAuthToken();
+        if (!window.location.pathname.startsWith("/login")) {
           window.location.href = "/login";
         }
       }
@@ -50,3 +57,19 @@ axiosClient.interceptors.response.use(
     return Promise.reject(error.response?.data || error);
   }
 );
+
+export async function performUserLogout(storeLogout?: () => void): Promise<void> {
+  try {
+    if (getAuthToken()) {
+      await axiosClient.post("/auth/logout");
+    }
+  } catch {
+    // Best-effort server token revocation; always clear local session
+  } finally {
+    removeAuthToken();
+    if (storeLogout) {
+      storeLogout();
+    }
+    broadcastAuthEvent("LOGOUT");
+  }
+}

@@ -1,44 +1,36 @@
-# GastroWise Frontend 🎨
+# GastroWise Web User (`KLTN-123-GastroWise-FE`)
 
-Đây là mã nguồn giao diện (Next.js + React) của dự án **GastroWise - Hệ thống thông tin trải nghiệm ẩm thực thông minh**.
+Next.js 14 end-user application (`http://localhost:3000` locally), communicating with Core Service, Planning Service, and AI Service exclusively through the Nginx API Gateway (`/api/v1`).
 
-## 📌 Yêu cầu hệ thống (Prerequisites)
-1. **Node.js**: Phiên bản v18.x trở lên.
-2. Đã cài đặt và chạy thành công **GastroWise Backend** ở cổng `5000` (Xem hướng dẫn bên repo Backend).
+## Environment Variables
 
----
+Copy `.env.example` to `.env.local` (never commit `.env.local`):
 
-## 🛠️ Hướng dẫn Cài đặt & Chạy dự án (Dành cho Partner)
+| Variable | Required | Default / Example | Purpose |
+|---|---|---|---|
+| `NEXT_PUBLIC_API_GATEWAY_URL` | Yes (staging/prod) | `http://localhost:8080/api/v1` | Browser-facing Nginx API Gateway base URL (`/api/v1`) |
+| `API_GATEWAY_INTERNAL_URL` | No | Falls back to `NEXT_PUBLIC_API_GATEWAY_URL`, then `http://127.0.0.1:8080/api/v1` | Optional SSR Gateway override |
+| `NEXT_PUBLIC_APP_NAME` | No | `GastroWise` | Application title |
 
-### Bước 1: Clone code và cài thư viện
-Mở terminal tại thư mục dự án (GastroWise-FE) và chạy:
+## Local Development & Verification
+
 ```bash
-npm install
+npm ci
+cp .env.example .env.local
+npm run dev          # http://localhost:3000
+npm run type-check
+npm run lint
+npm test             # Gateway config, ObjectId, HH:MM itinerary & token storage regression tests
+npm run build
 ```
 
-### Bước 2: Cấu hình biến môi trường (.env.local)
-Tạo một file mới tên là `.env.local` nằm ở **thư mục gốc** (ngang hàng với `package.json`).
-Copy nội dung sau vào file `.env.local`:
+## Free-Tier Staging Deployment (Vercel)
 
-```env
-# Địa chỉ API của Backend (Mặc định Backend chạy ở cổng 5000)
-NEXT_PUBLIC_API_URL=http://localhost:5000/api
-```
+1. Deploy only after Backend Gateway (`:8080` / HTTPS staging tunnel) permits the Vercel Web origin.
+2. Configure `NEXT_PUBLIC_API_GATEWAY_URL=https://<STAGING_GATEWAY_HOST>/api/v1` in Vercel Project Settings -> Environment Variables.
+3. Never configure MongoDB URIs, `JWT_SECRET`, `INTERNAL_SERVICE_KEY`, or direct `:3001` / `:3003` / `:5000` internal ports in Web User.
 
-### Bước 3: Chạy Web
-Sau khi Backend đã chạy thành công, mở một Terminal mới ở thư mục FE và chạy:
-```bash
-npm run dev
-```
-Trình duyệt sẽ tự động mở hoặc bạn có thể tự truy cập vào địa chỉ: [http://localhost:3000](http://localhost:3000).
+## Rollback Instructions
 
----
-
-## 📚 Tài liệu tham khảo (Documentation)
-Bạn có thể đọc thêm các tài liệu phân tích thiết kế, cấu trúc dự án và danh sách thư viện được sử dụng tại thư mục `/docs` trong repo này. Đặc biệt lưu ý:
-- `docs/01-product-requirements.md`: Đọc để hiểu tổng quan các tính năng của Web.
-- `docs/08-project-dependencies.md`: Danh sách các thư viện UI (framer-motion, lucide-react, zustand...) đang dùng để tránh cài trùng lặp.
-- `docs/09-class-diagram.md`: Phân tích thiết kế của hệ thống.
-
----
-**Lưu ý:** Giao diện quản trị Admin sẽ được tách riêng ra một Repository Frontend khác để dễ quản lý. Repo FE này chỉ dành cho người dùng cuối (End User).
+- **Git revert:** `git revert <commit_sha>` and push to retrigger deployment.
+- **Vercel free-tier instant rollback:** Vercel Dashboard -> Deployments -> select previous healthy deployment -> **Promote to Production / Instant Rollback**.

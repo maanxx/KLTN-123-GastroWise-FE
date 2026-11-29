@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useTranslation } from '@/hooks/useTranslation';
 import { AiTasteDnaCard } from '@/components/features/preferences/AiTasteDnaCard';
+import { performUserLogout } from '@/lib/api/axiosClient';
 
 export default function ProfilePage() {
   const { data: profileResponse, isLoading, isError } = useGetProfile();
@@ -54,8 +55,8 @@ export default function ProfilePage() {
     });
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await performUserLogout(logout);
     toast.success(t('profile.logout_success') as string);
     router.push('/login');
   };

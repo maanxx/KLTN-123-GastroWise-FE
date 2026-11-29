@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": ".temp/test-dist",
+    "rootDir": "src",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "declaration": false,
+    "incremental": false,
+    "sourceMap": false
+  },
+  "include": [
+    "src/lib/api/config.ts",
+    "src/lib/utils/storage.ts",
+    "src/lib/api/axiosClient.ts",
+    "src/lib/api/__tests__/**/*.ts"
+  ]
+}

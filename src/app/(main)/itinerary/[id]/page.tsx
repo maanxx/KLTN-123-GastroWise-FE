@@ -117,7 +117,12 @@ export default function ItineraryDetailPage({ params }: { params: { id: string }
                 {itinerary.title || 'Lộ trình khám phá ẩm thực'}
               </h1>
               <div className="mt-2 text-slate-500 font-medium">
-                Khởi hành: {itinerary.start_time ? new Date(itinerary.start_time).toLocaleDateString('vi-VN') : 'Sắp tới'}
+                Khởi hành:{' '}
+                {itinerary.start_time
+                  ? /^\d{1,2}:\d{2}/.test(String(itinerary.start_time))
+                    ? `${itinerary.start_time}${itinerary.end_time ? ` - ${itinerary.end_time}` : ''}`
+                    : new Date(itinerary.start_time).toLocaleDateString('vi-VN')
+                  : 'Sắp tới'}
               </div>
             </div>
             <div className="flex flex-row gap-4 sm:flex-col sm:items-end shrink-0">

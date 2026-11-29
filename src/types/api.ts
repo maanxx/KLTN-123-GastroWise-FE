@@ -1,19 +1,21 @@
 /**
- * Generic API response wrapper — tất cả API đều trả về format này
+ * Generic API response wrapper aligned with GastroWise Backend Gateway responses
  */
 export interface ApiResponse<T> {
-  success: boolean;
+  success?: boolean;
   data: T;
   message?: string;
+  meta?: PaginationMeta;
   pagination?: PaginationMeta;
 }
 
 /**
- * Metadata phân trang
+ * Metadata phân trang Backend ({ page, limit, total, totalPages })
  */
 export interface PaginationMeta {
   page: number;
-  pageSize: number;
+  limit: number;
+  pageSize?: number;
   total: number;
   totalPages: number;
 }
@@ -23,7 +25,7 @@ export interface PaginationMeta {
  */
 export interface ApiErrorResponse {
   success: false;
-  message: string;
+  message: string | string[];
   code: string;
   statusCode: number;
   details?: unknown;
@@ -34,8 +36,8 @@ export interface ApiErrorResponse {
  */
 export interface ListQueryParams {
   page?: number;
-  pageSize?: number;
+  limit?: number;
   search?: string;
   sortBy?: string;
-  sortOrder?: 'asc' | 'desc';
+  order?: 'asc' | 'desc';
 }

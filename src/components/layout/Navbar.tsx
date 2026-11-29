@@ -13,7 +13,7 @@ import { ROUTES } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useGetNotifications, useMarkNotificationAsRead } from '@/hooks/queries/useNotification';
-import { removeAuthToken, broadcastAuthEvent } from '@/lib/utils/storage';
+import { performUserLogout } from '@/lib/api/axiosClient';
 
 import { ImageSearchModal } from './ImageSearchModal';
 
@@ -336,11 +336,9 @@ export function Navbar() {
 
                   <div className="border-t border-slate-100 pt-1 dark:border-slate-800">
                     <button
-                      onClick={() => {
+                      onClick={async () => {
                         setShowUserMenu(false);
-                        logout();
-                        removeAuthToken();
-                        broadcastAuthEvent('LOGOUT');
+                        await performUserLogout(logout);
                         toast.success(t('navbar.logout_success') as string);
                         router.push('/');
                       }}
