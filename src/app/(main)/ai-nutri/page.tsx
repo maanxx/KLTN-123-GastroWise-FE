@@ -294,7 +294,7 @@ export default function AiNutriPage() {
             <div className="mb-6 flex items-center justify-between">
               <div>
                 <h3 className="font-heading text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  Top Quán Ăn Nổi Bật Bán "{foodName}"
+                  Top Quán Ăn Nổi Bật Bán &ldquo;{foodName}&rdquo;
                   <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs text-amber-800">
                     {restaurants.length} quán ngon
                   </span>

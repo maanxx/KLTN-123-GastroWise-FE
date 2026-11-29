@@ -312,7 +312,7 @@ export default function ProfilePage() {
                   <div className="absolute inset-0 rounded-full border-4 border-white/20"></div>
                 </div>
                 <div className="flex-1">
-                  <h3 className="font-extrabold text-2xl text-slate-900 dark:text-white mb-2">Huy hiệu "Chân Đi Nhẹ Nhàng"</h3>
+                  <h3 className="font-extrabold text-2xl text-slate-900 dark:text-white mb-2">Huy hiệu &ldquo;Chân Đi Nhẹ Nhàng&rdquo;</h3>
                   <p className="text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
                     Bạn đã tiết kiệm lượng khí thải tương đương <strong className="text-green-600">1.5kg CO2</strong> nhờ việc chọn lộ trình ẩm thực được AI tối ưu khoảng cách. Tiếp tục phát huy nhé!
                   </p>
