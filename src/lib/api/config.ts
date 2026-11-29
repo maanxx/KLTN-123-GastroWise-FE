@@ -2,7 +2,10 @@ export const DEFAULT_CLIENT_GATEWAY_URL = 'http://localhost:8080/api/v1';
 export const DEFAULT_SSR_GATEWAY_URL = 'http://127.0.0.1:8080/api/v1';
 
 export function getClientGatewayBaseUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_API_GATEWAY_URL?.trim();
+  const configured = (
+    process.env.NEXT_PUBLIC_API_GATEWAY_URL ||
+    process.env.NEXT_PUBLIC_API_URL
+  )?.trim();
   if (configured && configured.length > 0) {
     return configured.replace(/\/+$/, '');
   }
@@ -10,11 +13,17 @@ export function getClientGatewayBaseUrl(): string {
 }
 
 export function getSsrGatewayBaseUrl(): string {
-  const internalUrl = process.env.API_GATEWAY_INTERNAL_URL?.trim();
+  const internalUrl = (
+    process.env.API_GATEWAY_INTERNAL_URL ||
+    process.env.BACKEND_INTERNAL_URL
+  )?.trim();
   if (internalUrl && internalUrl.length > 0) {
     return internalUrl.replace(/\/+$/, '');
   }
-  const publicUrl = process.env.NEXT_PUBLIC_API_GATEWAY_URL?.trim();
+  const publicUrl = (
+    process.env.NEXT_PUBLIC_API_GATEWAY_URL ||
+    process.env.NEXT_PUBLIC_API_URL
+  )?.trim();
   if (publicUrl && publicUrl.length > 0) {
     return publicUrl.replace(/\/+$/, '');
   }
