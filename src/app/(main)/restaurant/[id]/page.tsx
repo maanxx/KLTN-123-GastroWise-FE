@@ -12,11 +12,13 @@ import {
 } from '@/components/features/restaurant';
 import { useGetRestaurantById, useGetRestaurantMenu } from '@/hooks/queries/useRestaurants';
 import { useGetReviews } from '@/hooks/queries/useReviews';
+import { extractObjectId } from '@/lib/api/config';
 
 export default function RestaurantDetailPage({ params }: { params: { id: string } }) {
-  const { data: restaurantResponse, isLoading: isResLoading, isError: isResError } = useGetRestaurantById(params.id);
-  const { data: menuData, isLoading: isMenuLoading } = useGetRestaurantMenu(params.id);
-  const { data: reviewsData, isLoading: isReviewsLoading } = useGetReviews(params.id);
+  const cleanId = extractObjectId(params.id);
+  const { data: restaurantResponse, isLoading: isResLoading, isError: isResError } = useGetRestaurantById(cleanId);
+  const { data: menuData, isLoading: isMenuLoading } = useGetRestaurantMenu(cleanId);
+  const { data: reviewsData, isLoading: isReviewsLoading } = useGetReviews(cleanId);
 
   // Extract from Axios Response
   const apiRestaurant: any = (restaurantResponse as any)?.data || restaurantResponse;
@@ -112,7 +114,7 @@ export default function RestaurantDetailPage({ params }: { params: { id: string 
             />
             <RestaurantReviews 
               reviews={restaurant.reviews} 
-              restaurantId={params.id}
+              restaurantId={restaurant.id || cleanId}
               restaurantName={restaurant.name}
             />
           </div>

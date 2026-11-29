@@ -7,6 +7,7 @@ import { useGenerateItinerary } from '@/hooks/queries/useItinerary';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { Button } from '@/components/ui';
+import { buildItineraryTimeWindow, extractApiErrorMessage } from '@/lib/api/config';
 import { toast } from 'sonner';
 
 export default function AiPlannerPage() {
@@ -44,13 +45,16 @@ export default function AiPlannerPage() {
       description: 'Đang tối ưu thời gian, địa điểm và ngân sách...',
     });
     
+    const { start_time, end_time } = buildItineraryTimeWindow(6);
     const payload = {
       prompt: `${prompt} (Ngân sách: ${budget.toLocaleString('vi-VN')} VNĐ, Loại tour: ${mealType})`,
-      start_time: new Date().toISOString(),
-      end_time: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
-      budget: budget,
+      start_time,
+      end_time,
+      budget,
       lat: 10.7769,
-      lng: 106.7009
+      lng: 106.7009,
+      desired_stops: 3,
+      routing_mode: 'motorbike' as const,
     };
 
     generateItinerary(payload, {
@@ -69,10 +73,10 @@ export default function AiPlannerPage() {
           setHasSearched(false);
         }
       },
-      onError: (err: any) => {
+      onError: (err: unknown) => {
         toast.error(t('alert.ai_server_error') || 'Lỗi khi kết nối với máy chủ AI. Vui lòng thử lại sau!', {
           id: toastId,
-          description: err?.response?.data?.message || err?.message || 'Hệ thống đang bận',
+          description: extractApiErrorMessage(err, 'Hệ thống đang bận'),
         });
         setHasSearched(false);
       }

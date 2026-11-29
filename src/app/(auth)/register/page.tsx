@@ -11,6 +11,8 @@ import { registerSchema, type RegisterFormData } from '@/lib/validation/auth.sch
 import { useRegisterMutation } from '@/hooks/queries/useAuth';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useTranslation } from '@/hooks/useTranslation';
+import { getClientGatewayBaseUrl } from '@/lib/api/config';
+import { broadcastAuthEvent, setAuthToken } from '@/lib/utils/storage';
 import { toast } from 'sonner';
 
 export default function RegisterPage() {
@@ -46,10 +48,14 @@ export default function RegisterPage() {
 
     registerMutation.mutate(payload, {
       onSuccess: (response: any) => {
-        if (response && response.user && response.token) {
-          localStorage.setItem('token', response.token);
+        const token = response?.accessToken || response?.token;
+        if (response && response.user && token) {
+          setAuthToken(token, true);
           setLoginState(response.user);
+          broadcastAuthEvent('LOGIN', response.user.id || response.user._id);
           router.push('/');
+        } else {
+          toast.error('Phản hồi đăng ký từ máy chủ không hợp lệ.');
         }
       },
       onError: (error: any) => {
@@ -126,12 +132,12 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-3">
+        <div className="mt-6">
           <Button
             type="button"
             variant="outline"
             className="w-full"
-            onClick={() => window.location.href = `${process.env.NEXT_PUBLIC_API_GATEWAY_URL || 'http://localhost:3001'}/auth/google`}
+            onClick={() => window.location.href = `${getClientGatewayBaseUrl()}/auth/google`}
           >
             <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
               <path
@@ -151,18 +157,7 @@ export default function RegisterPage() {
                 fill="#EA4335"
               />
             </svg>
-            Google
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={() => window.location.href = `${process.env.NEXT_PUBLIC_API_GATEWAY_URL || 'http://localhost:3001'}/auth/facebook`}
-          >
-            <svg className="mr-2 h-4 w-4 text-[#1877F2]" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.469h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.469h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-            </svg>
-            Facebook
+            Tiếp tục với Google
           </Button>
         </div>
       </div>

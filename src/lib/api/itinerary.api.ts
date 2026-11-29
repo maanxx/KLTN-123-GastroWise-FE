@@ -1,13 +1,15 @@
 import { axiosClient } from './axiosClient';
 
 export interface GenerateItineraryPayload {
-  prompt?: string;
-  title?: string;
-  start_time: string; // ISO String
-  end_time: string;   // ISO String
+  prompt: string;
+  start_time: string; // HH:MM
+  end_time: string;   // HH:MM
   budget?: number;
   lat?: number;
   lng?: number;
+  desired_stops?: number;
+  routing_mode?: 'motorbike' | 'car' | 'walking';
+  duration_mins?: number;
 }
 
 export interface ItineraryStop {
@@ -43,5 +45,12 @@ export const itineraryApi = {
 
   getItineraryById: async (id: string): Promise<Itinerary> => {
     return await axiosClient.get<any, Itinerary>(`/itineraries/${id}`);
-  }
+  },
+
+  updateStatus: async (
+    id: string,
+    status: 'generated' | 'confirmed' | 'completed' | 'cancelled',
+  ): Promise<Itinerary> => {
+    return await axiosClient.patch<any, Itinerary>(`/itineraries/${id}`, { status });
+  },
 };

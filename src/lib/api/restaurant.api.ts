@@ -1,4 +1,5 @@
 import api from './axios';
+import { extractObjectId } from './config';
 
 export interface Restaurant {
   id: string;
@@ -40,29 +41,47 @@ export const restaurantApi = {
   },
 
   getRestaurantById: async (id: string): Promise<any> => {
-    const parts = id.split('-');
-    const lastPart = parts[parts.length - 1];
-    const cleanId = (lastPart && lastPart.length === 24) ? lastPart : id;
+    const cleanId = extractObjectId(id);
     const res = await api.get(`/restaurants/${cleanId}`);
     return res.data;
   },
 
-  getRecommendations: async (params?: { lat?: number, lng?: number, page?: number, limit?: number }): Promise<any> => {
-    // Chuyển hướng sang top rated vì backend chưa có route /recommendations riêng
-    const res = await api.get('/restaurants', { params: { limit: 10, sortBy: 'diemTrungBinh', order: 'desc' } });
-    return { data: res.data?.data || [], pagination: { total: 10, page: 1, limit: 10, totalPages: 1 } };
+  getRecommendations: async (params?: {
+    lat?: number;
+    lng?: number;
+    latitude?: number;
+    longitude?: number;
+    keyword?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<any> => {
+    const query: Record<string, string | number> = {
+      limit: params?.limit ?? 10,
+      page: params?.page ?? 1,
+    };
+    const latitude = params?.latitude ?? params?.lat;
+    const longitude = params?.longitude ?? params?.lng;
+    if (typeof latitude === 'number' && latitude !== 0) query.latitude = latitude;
+    if (typeof longitude === 'number' && longitude !== 0) query.longitude = longitude;
+    if (params?.keyword) query.keyword = params.keyword;
+
+    const res = await api.get('/recommendations/food', { params: query });
+    const items = res.data?.data ?? (Array.isArray(res.data) ? res.data : []);
+    const meta = res.data?.meta ?? {
+      total: Array.isArray(items) ? items.length : 0,
+      page: query.page,
+      limit: query.limit,
+      totalPages: 1,
+    };
+    return { data: items, meta, pagination: meta };
   },
 
   getRestaurantMenu: async (id: string): Promise<any[]> => {
-    try {
-      const parts = id.split('-');
-      const lastPart = parts[parts.length - 1];
-      const cleanId = (lastPart && lastPart.length === 24) ? lastPart : id;
-      const res = await api.get(`/restaurants/${cleanId}/menu`);
-      return res.data;
-    } catch {
-      return []; // Return empty if menu endpoint not ready
-    }
+    const cleanId = extractObjectId(id);
+    const res = await api.get(`/restaurants/${cleanId}/dishes`, {
+      params: { page: 1, limit: 100 },
+    });
+    return res.data?.data ?? (Array.isArray(res.data) ? res.data : []);
   },
 
   searchByImage: async (file: File) => {

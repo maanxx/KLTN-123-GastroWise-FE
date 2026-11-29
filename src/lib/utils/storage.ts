@@ -4,6 +4,8 @@
  */
 
 export const AUTH_TOKEN_KEY = 'token';
+export const LEGACY_ACCESS_TOKEN_KEY = 'accessToken';
+export const REFRESH_TOKEN_KEY = 'refreshToken';
 export const REMEMBERED_EMAIL_KEY = 'gastrowise_remembered_email';
 export const AUTH_BROADCAST_CHANNEL = 'gastrowise_auth_channel';
 
@@ -17,7 +19,12 @@ export const CURRENT_TAB_ID = typeof window !== 'undefined'
  */
 export function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem(AUTH_TOKEN_KEY) || sessionStorage.getItem(AUTH_TOKEN_KEY);
+  const token =
+    localStorage.getItem(AUTH_TOKEN_KEY) ||
+    sessionStorage.getItem(AUTH_TOKEN_KEY) ||
+    localStorage.getItem(LEGACY_ACCESS_TOKEN_KEY) ||
+    sessionStorage.getItem(LEGACY_ACCESS_TOKEN_KEY);
+  return token && token.trim().length > 0 ? token.trim() : null;
 }
 
 /**
@@ -27,6 +34,8 @@ export function getAuthToken(): string | null {
  */
 export function setAuthToken(token: string, rememberMe: boolean = true): void {
   if (typeof window === 'undefined') return;
+  localStorage.removeItem(LEGACY_ACCESS_TOKEN_KEY);
+  sessionStorage.removeItem(LEGACY_ACCESS_TOKEN_KEY);
   if (rememberMe) {
     localStorage.setItem(AUTH_TOKEN_KEY, token);
     sessionStorage.removeItem(AUTH_TOKEN_KEY);
@@ -43,6 +52,12 @@ export function removeAuthToken(): void {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(AUTH_TOKEN_KEY);
   sessionStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem(LEGACY_ACCESS_TOKEN_KEY);
+  sessionStorage.removeItem(LEGACY_ACCESS_TOKEN_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+  sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+  localStorage.removeItem('user');
+  localStorage.removeItem('auth-storage');
 }
 
 /**

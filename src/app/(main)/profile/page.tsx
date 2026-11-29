@@ -9,11 +9,13 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useTranslation } from '@/hooks/useTranslation';
 import { AiTasteDnaCard } from '@/components/features/preferences/AiTasteDnaCard';
+import { performUserLogout } from '@/lib/api/axiosClient';
+import { getAuthToken } from '@/lib/utils/storage';
 
 export default function ProfilePage() {
   const { data: profileResponse, isLoading, isError } = useGetProfile();
   const updateMutation = useUpdateProfile();
-  const { isAuthenticated, logout } = useAuthStore();
+  const { isAuthenticated, _hasHydrated, logout } = useAuthStore();
   const router = useRouter();
   const { t } = useTranslation();
 
@@ -25,10 +27,11 @@ export default function ProfilePage() {
   const uploadAvatarMutation = useUploadAvatar();
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!_hasHydrated) return;
+    if (!isAuthenticated || !getAuthToken()) {
       router.push('/login');
     }
-  }, [isAuthenticated, router]);
+  }, [_hasHydrated, isAuthenticated, router]);
 
   const user = (profileResponse as any)?.data || profileResponse;
 
@@ -54,13 +57,13 @@ export default function ProfilePage() {
     });
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await performUserLogout(logout);
     toast.success(t('profile.logout_success') as string);
     router.push('/login');
   };
 
-  if (isLoading) {
+  if (!_hasHydrated || isLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="flex flex-col items-center gap-2 text-slate-500">
@@ -309,7 +312,7 @@ export default function ProfilePage() {
                   <div className="absolute inset-0 rounded-full border-4 border-white/20"></div>
                 </div>
                 <div className="flex-1">
-                  <h3 className="font-extrabold text-2xl text-slate-900 dark:text-white mb-2">Huy hiệu "Chân Đi Nhẹ Nhàng"</h3>
+                  <h3 className="font-extrabold text-2xl text-slate-900 dark:text-white mb-2">Huy hiệu &ldquo;Chân Đi Nhẹ Nhàng&rdquo;</h3>
                   <p className="text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
                     Bạn đã tiết kiệm lượng khí thải tương đương <strong className="text-green-600">1.5kg CO2</strong> nhờ việc chọn lộ trình ẩm thực được AI tối ưu khoảng cách. Tiếp tục phát huy nhé!
                   </p>

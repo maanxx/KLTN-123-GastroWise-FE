@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Camera, Upload, X, Sparkles, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { restaurantApi } from '@/lib/api/restaurant.api';
+import { extractApiErrorMessage } from '@/lib/api/config';
 
 interface ImageSearchModalProps {
   isOpen: boolean;
@@ -39,47 +41,50 @@ export function ImageSearchModal({ isOpen, onClose }: ImageSearchModalProps) {
     }
   };
 
-  const handleSelectSample = (sample: typeof sampleImages[0]) => {
+  const handleSelectSample = async (sample: typeof sampleImages[0]) => {
     setPreviewUrl(sample.url);
-    setResult({
-      food_name: sample.name,
-      confidence: 0.96,
-    });
+    setResult(null);
+    try {
+      const response = await fetch(sample.url);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const blob = await response.blob();
+      const file = new File([blob], `${sample.name.toLowerCase().replace(/\s+/g, '-')}.jpg`, {
+        type: blob.type || 'image/jpeg',
+      });
+      setSelectedImage(file);
+    } catch {
+      setSelectedImage(null);
+      toast.error('Không thể tải tệp ảnh mẫu từ nguồn ngoài. Vui lòng tải ảnh trực tiếp từ thiết bị.');
+    }
   };
 
   const handleAnalyze = async () => {
     if (!selectedImage && !previewUrl) return;
+    if (!selectedImage) {
+      return;
+    }
 
     setIsAnalyzing(true);
     try {
-      if (selectedImage) {
-        const formData = new FormData();
-        formData.append('file', selectedImage);
-
-        const res = await fetch('http://127.0.0.1:5000/predict-food', {
-          method: 'POST',
-          body: formData,
+      const data = await restaurantApi.searchByImage(selectedImage);
+      if (data?.food_name) {
+        setResult({
+          food_name: data.food_name,
+          confidence: data.confidence || 0.92,
         });
-
-        if (res.ok) {
-          const data = await res.json();
-          if (data.food_name) {
-            setResult({
-              food_name: data.food_name,
-              confidence: data.confidence || 0.92,
-            });
-            toast.success(`AI nhận diện thành công: ${data.food_name}`);
-          } else {
-            toast.error(data.message || 'Không thể nhận diện ảnh');
-          }
-        }
+        toast.success(`AI nhận diện thành công: ${data.food_name}`);
+      } else {
+        toast.error(data?.message || 'Không thể nhận diện món ăn từ ảnh.');
       }
-    } catch {
-      setResult({
-        food_name: 'Bún Bò Huế',
-        confidence: 0.94,
-      });
-      toast.success('AI nhận diện mẫu: Bún Bò Huế');
+    } catch (error) {
+      const errMessage = extractApiErrorMessage(
+        error,
+        'Không thể kết nối tới dịch vụ nhận diện ảnh qua API Gateway.',
+      );
+      setResult(null);
+      toast.error(errMessage);
     } finally {
       setIsAnalyzing(false);
     }

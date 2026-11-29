@@ -3,9 +3,10 @@ import { RestaurantCard } from './RestaurantCard';
 import { PaginationControls } from './PaginationControls';
 import { Button } from '@/components/ui';
 import Link from 'next/link';
+import { getSsrGatewayBaseUrl } from '@/lib/api/config';
 
 async function fetchAllRestaurants(page: number, search: string, tags?: string, rating?: string, openNow?: string, sortBy?: string) {
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+  const API_URL = getSsrGatewayBaseUrl();
   try {
     const url = new URL(`${API_URL}/restaurants`);
     url.searchParams.append('page', page.toString());
@@ -25,7 +26,7 @@ async function fetchAllRestaurants(page: number, search: string, tags?: string, 
     const data = await res.json();
     return {
       restaurants: data?.data || [],
-      pagination: { totalPages: data?.totalPages || 1 }
+      pagination: { totalPages: data?.meta?.totalPages ?? data?.totalPages ?? 1 }
     };
   } catch (error) {
     console.error("Lỗi khi lấy danh sách quán ăn SSR:", error);

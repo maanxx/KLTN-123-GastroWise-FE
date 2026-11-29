@@ -1,9 +1,10 @@
 import React from 'react';
 import { SectionTitle } from './SectionTitle';
 import { PersonalizedSwiperSlider } from './PersonalizedSwiperSlider';
+import { getSsrGatewayBaseUrl } from '@/lib/api/config';
 
 async function fetchPersonalizedRestaurants() {
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+  const API_URL = getSsrGatewayBaseUrl();
   try {
     const res = await fetch(`${API_URL}/restaurants?limit=10&rating=8to9&sortBy=diemTrungBinh&order=desc`, {
       cache: "no-store",

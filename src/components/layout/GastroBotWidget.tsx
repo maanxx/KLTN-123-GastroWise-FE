@@ -3,6 +3,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { Sparkles, X, Send, Bot, User, MapPin, Store, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
+import api from '@/lib/api/axios';
+import { extractApiErrorMessage } from '@/lib/api/config';
 
 interface ChatMessage {
   id: string;
@@ -50,40 +52,26 @@ export function GastroBotWidget() {
     setLoading(true);
 
     try {
-      const res = await fetch('http://127.0.0.1:5000/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: queryText }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const botMsg: ChatMessage = {
-          id: (Date.now() + 1).toString(),
-          sender: 'bot',
-          text: data.reply_text,
-          restaurants: data.data || [],
-        };
-        setMessages((prev) => [...prev, botMsg]);
-      } else {
-        throw new Error('API server error');
-      }
-    } catch {
-      const fallbackMsg: ChatMessage = {
+      const res = await api.post('/restaurants/chat', { message: queryText });
+      const data = res.data;
+      const botMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
         sender: 'bot',
-        text: `Dựa trên gợi ý AI cho "${queryText}", mình đề xuất bạn thử thưởng thức Phở Bò Thìn Bờ Hồ hoặc Cơm Tấm Ba Gái nhé!`,
-        restaurants: [
-          {
-            id: '6a7d8da3c8148b897824b164',
-            name: 'Phở Thìn Bờ Hồ - Chi Nhánh Đặc Biệt',
-            tags: 'MÓN NƯỚC, phở',
-            distance_km: 1.2,
-            price: 65000,
-          },
-        ],
+        text: data?.reply_text || data?.reply || 'Mình đã tìm thấy một số gợi ý cho bạn:',
+        restaurants: Array.isArray(data?.data) ? data.data : [],
       };
-      setMessages((prev) => [...prev, fallbackMsg]);
+      setMessages((prev) => [...prev, botMsg]);
+    } catch (error) {
+      const errMessage = extractApiErrorMessage(
+        error,
+        'Không thể kết nối tới trợ lý AI qua API Gateway lúc này. Vui lòng thử lại sau.',
+      );
+      const errorMsg: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        sender: 'bot',
+        text: `⚠️ ${errMessage}`,
+      };
+      setMessages((prev) => [...prev, errorMsg]);
     } finally {
       setLoading(false);
     }

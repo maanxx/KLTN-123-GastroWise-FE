@@ -9,6 +9,7 @@ import { usePreferenceStore } from '@/stores/usePreferenceStore';
 import { useGenerateItinerary } from '@/hooks/queries/useItinerary';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useTranslation } from '@/hooks/useTranslation';
+import { buildItineraryTimeWindow, extractApiErrorMessage } from '@/lib/api/config';
 import { toast } from 'sonner';
 
 export function OptionsStep() {
@@ -45,14 +46,23 @@ export function OptionsStep() {
       description: 'GastroAI đang phân tích khẩu vị, kiêng kỵ và ngân sách...',
     });
 
+    const { start_time, end_time } = buildItineraryTimeWindow(4);
+    const preferenceParts = [
+      data.cuisineTypes?.length ? `Ẩm thực: ${data.cuisineTypes.join(', ')}` : '',
+      dietary.length ? `Chế độ ăn: ${dietary.join(', ')}` : '',
+      data.numberOfPeople ? `Số người: ${data.numberOfPeople}` : '',
+      data.notes?.trim() || '',
+    ].filter(Boolean);
+
     const payload = {
-      title: data.notes ? data.notes.substring(0, 50) : 'Lộ trình từ Preferences',
-      prompt: data.notes || 'Lộ trình ẩm thực theo sở thích cá nhân',
-      start_time: new Date().toISOString(),
-      end_time: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+      prompt: preferenceParts.join(' | ') || 'Lộ trình ẩm thực theo sở thích cá nhân',
+      start_time,
+      end_time,
       budget: data.maxBudget || 500000,
       lat: 10.7769, // Default to center of HCMC
-      lng: 106.7009
+      lng: 106.7009,
+      desired_stops: 3,
+      routing_mode: 'motorbike' as const,
     };
 
     generateItinerary(payload, {
@@ -70,10 +80,10 @@ export function OptionsStep() {
           });
         }
       },
-      onError: (err: any) => {
+      onError: (err: unknown) => {
         toast.error(t('alert.ai_server_error') || 'Lỗi khi kết nối với máy chủ AI. Vui lòng thử lại sau!', {
           id: toastId,
-          description: err?.response?.data?.message || err?.message || 'Hệ thống đang bận',
+          description: extractApiErrorMessage(err, 'Hệ thống đang bận'),
         });
       }
     });

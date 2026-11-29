@@ -23,7 +23,10 @@ export function RestaurantHero({ restaurant }: RestaurantHeroProps) {
 
   useEffect(() => {
     if (favorites) {
-      setIsFavorited(favorites.some((f: any) => f.id === restaurant.id || f.id === (restaurant as any)._id));
+      const targetId = restaurant.id || (restaurant as any)._id;
+      setIsFavorited(
+        favorites.some((f: any) => (f.id || f._id) === targetId)
+      );
     }
   }, [favorites, restaurant]);
 
