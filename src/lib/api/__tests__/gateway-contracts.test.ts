@@ -9,6 +9,7 @@ import {
   formatTimeHHMM,
   getClientGatewayBaseUrl,
   getSsrGatewayBaseUrl,
+  mapUpdateProfilePayload,
 } from '../config';
 import {
   AUTH_TOKEN_KEY,
@@ -155,5 +156,19 @@ describe('Web User Auth Token Storage & Session Cleanup', () => {
     assert.equal(getAuthToken(), null);
     assert.equal(localMap.size, 0);
     assert.equal(sessionMap.size, 0);
+  });
+
+  it('maps Web User full_name into firstName and lastName for UpdateUserDto', () => {
+    const payload = mapUpdateProfilePayload({
+      full_name: 'Nguyen Van An',
+      phone: '0901234567',
+      picture: 'https://cdn.gastrowise.test/avatar.png',
+    });
+    assert.deepEqual(payload, {
+      firstName: 'An',
+      lastName: 'Nguyen Van',
+      phone: '0901234567',
+      picture: 'https://cdn.gastrowise.test/avatar.png',
+    });
   });
 });

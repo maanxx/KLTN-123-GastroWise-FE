@@ -1,12 +1,8 @@
 import { axiosClient } from './axiosClient';
+import { mapUpdateProfilePayload, type UpdateProfilePayload } from './config';
 import type { User } from '@/stores/useAuthStore';
 
-export interface UpdateProfilePayload {
-  full_name?: string;
-  phone?: string;
-  password?: string;
-  picture?: string;
-}
+export type { UpdateProfilePayload };
 
 export const profileApi = {
   getProfile: async (): Promise<User> => {
@@ -14,7 +10,7 @@ export const profileApi = {
   },
 
   updateProfile: async (payload: UpdateProfilePayload): Promise<User> => {
-    return await axiosClient.patch<any, User>('/auth/profile', payload);
+    return await axiosClient.patch<any, User>('/auth/profile', mapUpdateProfilePayload(payload));
   },
 
   uploadAvatar: async (file: File): Promise<{ picture: string }> => {

@@ -45,5 +45,12 @@ export const itineraryApi = {
 
   getItineraryById: async (id: string): Promise<Itinerary> => {
     return await axiosClient.get<any, Itinerary>(`/itineraries/${id}`);
-  }
+  },
+
+  updateStatus: async (
+    id: string,
+    status: 'generated' | 'confirmed' | 'completed' | 'cancelled',
+  ): Promise<Itinerary> => {
+    return await axiosClient.patch<any, Itinerary>(`/itineraries/${id}`, { status });
+  },
 };

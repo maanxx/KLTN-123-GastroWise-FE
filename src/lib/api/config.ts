@@ -71,3 +71,36 @@ export function extractApiErrorMessage(
   }
   return fallback;
 }
+
+export interface UpdateProfilePayload {
+  full_name?: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  password?: string;
+  picture?: string;
+}
+
+export function mapUpdateProfilePayload(payload: UpdateProfilePayload): Record<string, string> {
+  const mapped: Record<string, string> = {};
+  if (typeof payload.full_name === 'string' && payload.full_name.trim()) {
+    const parts = payload.full_name.trim().split(/\s+/);
+    const firstName = parts.pop() || '';
+    const lastName = parts.join(' ');
+    if (firstName) mapped.firstName = firstName;
+    if (lastName) mapped.lastName = lastName;
+  }
+  if (typeof payload.firstName === 'string' && payload.firstName.trim()) {
+    mapped.firstName = payload.firstName.trim();
+  }
+  if (typeof payload.lastName === 'string' && payload.lastName.trim()) {
+    mapped.lastName = payload.lastName.trim();
+  }
+  if (typeof payload.phone === 'string') {
+    mapped.phone = payload.phone.trim();
+  }
+  if (typeof payload.picture === 'string' && payload.picture.trim()) {
+    mapped.picture = payload.picture.trim();
+  }
+  return mapped;
+}

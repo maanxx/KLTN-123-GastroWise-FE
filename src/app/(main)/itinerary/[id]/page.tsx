@@ -7,34 +7,16 @@ import { notFound } from 'next/navigation';
 import { ItineraryTimeline } from '@/components/features/itinerary';
 import { Button } from '@/components/ui';
 import { formatCurrency } from '@/lib/utils';
-import { useGetItineraryById } from '@/hooks/queries/useItinerary';
-import { MOCK_ITINERARIES } from '@/lib/mock/itinerary';
+import { useGetItineraryById, useUpdateItineraryStatus } from '@/hooks/queries/useItinerary';
+import { extractApiErrorMessage } from '@/lib/api/config';
 import { toast } from 'sonner';
 
 export default function ItineraryDetailPage({ params }: { params: { id: string } }) {
   const isObjectId = typeof params.id === 'string' && /^[0-9a-fA-F]{24}$/.test(params.id);
-  const { data: response, isLoading, isError } = useGetItineraryById(params.id);
+  const { data: response, isLoading, isError, error } = useGetItineraryById(params.id);
+  const updateStatusMutation = useUpdateItineraryStatus(params.id);
   const apiItinerary = (response as any)?.data || response;
-
-  const mockItem = !isObjectId ? MOCK_ITINERARIES.find((m) => m.id === params.id) : null;
-
-  const itinerary = apiItinerary || (mockItem ? {
-    id: mockItem.id,
-    _id: mockItem.id,
-    title: mockItem.title,
-    budget: mockItem.totalBudget,
-    start_time: mockItem.date,
-    stops: mockItem.stops.map((s, idx) => ({
-      stop_id: s.id,
-      restaurant_id: s.id,
-      order_index: idx + 1,
-      restaurant_name: s.restaurantName,
-      restaurant_lat: 10.7769 + idx * 0.005,
-      restaurant_lng: 106.7009 + idx * 0.005,
-      cuisine: s.cuisine,
-      address: s.address,
-    })),
-  } : null);
+  const itinerary = isObjectId ? apiItinerary : null;
 
   const handleShare = () => {
     if (typeof window !== 'undefined') {
@@ -46,8 +28,20 @@ export default function ItineraryDetailPage({ params }: { params: { id: string }
   };
 
   const handleSave = () => {
-    toast.success('Đã lưu lộ trình vào mục Yêu thích!', {
-      description: 'Bạn có thể xem lại trong mục Lộ trình của tôi bất kỳ lúc nào.',
+    if (!isObjectId || !itinerary || updateStatusMutation.isPending) return;
+    if (itinerary.status === 'confirmed') {
+      toast.info('Lộ trình này đã được xác nhận lưu trong tài khoản của bạn.');
+      return;
+    }
+    updateStatusMutation.mutate('confirmed', {
+      onSuccess: () => {
+        toast.success('Đã lưu và xác nhận lộ trình!', {
+          description: 'Bạn có thể xem lại trong mục Lộ trình của tôi bất kỳ lúc nào.',
+        });
+      },
+      onError: (err) => {
+        toast.error(extractApiErrorMessage(err, 'Không thể lưu lộ trình lúc này.'));
+      },
     });
   };
 
@@ -138,9 +132,19 @@ export default function ItineraryDetailPage({ params }: { params: { id: string }
               <Share2 className="mr-2 h-4 w-4" />
               Chia sẻ
             </Button>
-            <Button variant="ghost" size="sm" className="rounded-full" onClick={handleSave}>
+            <Button
+              variant={itinerary.status === 'confirmed' ? 'primary' : 'ghost'}
+              size="sm"
+              className="rounded-full"
+              onClick={handleSave}
+              disabled={updateStatusMutation.isPending}
+            >
               <Star className="mr-2 h-4 w-4" />
-              Lưu lộ trình
+              {itinerary.status === 'confirmed'
+                ? 'Đã lưu lộ trình'
+                : updateStatusMutation.isPending
+                  ? 'Đang lưu...'
+                  : 'Lưu lộ trình'}
             </Button>
           </div>
         </div>

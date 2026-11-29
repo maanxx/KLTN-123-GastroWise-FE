@@ -41,12 +41,23 @@ export function ImageSearchModal({ isOpen, onClose }: ImageSearchModalProps) {
     }
   };
 
-  const handleSelectSample = (sample: typeof sampleImages[0]) => {
+  const handleSelectSample = async (sample: typeof sampleImages[0]) => {
     setPreviewUrl(sample.url);
-    setResult({
-      food_name: sample.name,
-      confidence: 0.96,
-    });
+    setResult(null);
+    try {
+      const response = await fetch(sample.url);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const blob = await response.blob();
+      const file = new File([blob], `${sample.name.toLowerCase().replace(/\s+/g, '-')}.jpg`, {
+        type: blob.type || 'image/jpeg',
+      });
+      setSelectedImage(file);
+    } catch {
+      setSelectedImage(null);
+      toast.error('Không thể tải tệp ảnh mẫu từ nguồn ngoài. Vui lòng tải ảnh trực tiếp từ thiết bị.');
+    }
   };
 
   const handleAnalyze = async () => {
