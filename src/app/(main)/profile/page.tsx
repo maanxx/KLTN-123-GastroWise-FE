@@ -10,11 +10,12 @@ import { toast } from 'sonner';
 import { useTranslation } from '@/hooks/useTranslation';
 import { AiTasteDnaCard } from '@/components/features/preferences/AiTasteDnaCard';
 import { performUserLogout } from '@/lib/api/axiosClient';
+import { getAuthToken } from '@/lib/utils/storage';
 
 export default function ProfilePage() {
   const { data: profileResponse, isLoading, isError } = useGetProfile();
   const updateMutation = useUpdateProfile();
-  const { isAuthenticated, logout } = useAuthStore();
+  const { isAuthenticated, _hasHydrated, logout } = useAuthStore();
   const router = useRouter();
   const { t } = useTranslation();
 
@@ -26,10 +27,11 @@ export default function ProfilePage() {
   const uploadAvatarMutation = useUploadAvatar();
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!_hasHydrated) return;
+    if (!isAuthenticated || !getAuthToken()) {
       router.push('/login');
     }
-  }, [isAuthenticated, router]);
+  }, [_hasHydrated, isAuthenticated, router]);
 
   const user = (profileResponse as any)?.data || profileResponse;
 
@@ -61,7 +63,7 @@ export default function ProfilePage() {
     router.push('/login');
   };
 
-  if (isLoading) {
+  if (!_hasHydrated || isLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="flex flex-col items-center gap-2 text-slate-500">
