@@ -1,10 +1,17 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, Upload, X, Sparkles, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
+import { Camera, Upload, X, Sparkles, CheckCircle2, AlertCircle, ArrowRight, RefreshCw, SearchX } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import {
+  classifyAiRequestError,
+  FOOD_IMAGE_ACCEPT,
+  parseImageSearchResponse,
+  validateFoodImageFile,
+  type AiRequestError,
+  type RecognizedFood,
+} from '@/lib/api/aiIntegration';
 import { restaurantApi } from '@/lib/api/restaurant.api';
-import { extractApiErrorMessage } from '@/lib/api/config';
 
 interface ImageSearchModalProps {
   isOpen: boolean;
@@ -17,7 +24,16 @@ export function ImageSearchModal({ isOpen, onClose }: ImageSearchModalProps) {
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [result, setResult] = useState<{ food_name: string; confidence: number } | null>(null);
+  const [result, setResult] = useState<RecognizedFood | null>(null);
+  // Không nhận diện được món (201 với detectedFood null): trạng thái rỗng, không phải lỗi.
+  const [unrecognizedMessage, setUnrecognizedMessage] = useState<string | null>(null);
+  const [requestError, setRequestError] = useState<AiRequestError | null>(null);
+
+  const resetOutcome = () => {
+    setResult(null);
+    setUnrecognizedMessage(null);
+    setRequestError(null);
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -35,15 +51,23 @@ export function ImageSearchModal({ isOpen, onClose }: ImageSearchModalProps) {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      e.target.value = '';
+      resetOutcome();
+      const invalidReason = validateFoodImageFile(file);
+      if (invalidReason) {
+        setSelectedImage(null);
+        setPreviewUrl(null);
+        toast.error(invalidReason);
+        return;
+      }
       setSelectedImage(file);
       setPreviewUrl(URL.createObjectURL(file));
-      setResult(null);
     }
   };
 
   const handleSelectSample = async (sample: typeof sampleImages[0]) => {
     setPreviewUrl(sample.url);
-    setResult(null);
+    resetOutcome();
     try {
       const response = await fetch(sample.url);
       if (!response.ok) {
@@ -67,33 +91,29 @@ export function ImageSearchModal({ isOpen, onClose }: ImageSearchModalProps) {
     }
 
     setIsAnalyzing(true);
+    resetOutcome();
     try {
-      const data = await restaurantApi.searchByImage(selectedImage);
-      if (data?.food_name) {
-        setResult({
-          food_name: data.food_name,
-          confidence: data.confidence || 0.92,
-        });
-        toast.success(`AI nhận diện thành công: ${data.food_name}`);
+      const parsed = parseImageSearchResponse(await restaurantApi.searchByImage(selectedImage));
+      if (parsed.kind === 'recognized') {
+        setResult(parsed);
+        if (parsed.isConfident) {
+          toast.success(`AI nhận diện: ${parsed.foodName}`);
+        }
       } else {
-        toast.error(data?.message || 'Không thể nhận diện món ăn từ ảnh.');
+        setUnrecognizedMessage(parsed.message);
       }
     } catch (error) {
-      const errMessage = extractApiErrorMessage(
-        error,
-        'Không thể kết nối tới dịch vụ nhận diện ảnh qua API Gateway.',
-      );
-      setResult(null);
-      toast.error(errMessage);
+      // 400/413: ảnh không hợp lệ; 503/mạng: dịch vụ lỗi, cho phép thử lại.
+      setRequestError(classifyAiRequestError(error));
     } finally {
       setIsAnalyzing(false);
     }
   };
 
   const handleSearchPredicted = () => {
-    if (result?.food_name) {
+    if (result?.foodName) {
       onClose();
-      router.push(`/explore?search=${encodeURIComponent(result.food_name)}`);
+      router.push(`/explore?search=${encodeURIComponent(result.foodName)}`);
     }
   };
 
@@ -133,7 +153,7 @@ export function ImageSearchModal({ isOpen, onClose }: ImageSearchModalProps) {
                 onClick={() => {
                   setSelectedImage(null);
                   setPreviewUrl(null);
-                  setResult(null);
+                  resetOutcome();
                 }}
                 className="absolute right-3 top-3 rounded-full bg-slate-900/70 p-1.5 text-white backdrop-blur-md hover:bg-slate-900"
               >
@@ -146,8 +166,8 @@ export function ImageSearchModal({ isOpen, onClose }: ImageSearchModalProps) {
               <p className="mt-2 text-xs font-bold text-slate-700 dark:text-slate-300">
                 Nhấp để tải ảnh món ăn lên hoặc kéo thả vào đây
               </p>
-              <p className="mt-1 text-[11px] text-slate-400">Định dạng JPG, PNG, WEBP (Tối đa 10MB)</p>
-              <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+              <p className="mt-1 text-[11px] text-slate-400">Định dạng JPG, PNG, WEBP (Tối đa 8MB)</p>
+              <input type="file" accept={FOOD_IMAGE_ACCEPT} onChange={handleFileChange} className="hidden" />
             </label>
           )}
         </div>
@@ -175,18 +195,41 @@ export function ImageSearchModal({ isOpen, onClose }: ImageSearchModalProps) {
 
         {/* AI Recognition Results */}
         {result && (
-          <div className="mt-4 flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/40">
+          <div
+            className={`mt-4 flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
+              result.isConfident
+                ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/40 dark:bg-emerald-950/40'
+                : 'border-amber-200 bg-amber-50/70 dark:border-amber-900/40 dark:bg-amber-950/40'
+            }`}
+          >
             <div className="flex items-center gap-3">
-              <CheckCircle2 className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+              {result.isConfident ? (
+                <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <AlertCircle className="h-6 w-6 shrink-0 text-amber-600 dark:text-amber-400" />
+              )}
               <div>
-                <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider dark:text-emerald-300">AI Dự đoán món ăn</span>
-                <h4 className="text-base font-extrabold text-slate-900 dark:text-white">{result.food_name}</h4>
-                <p className="text-[11px] text-slate-500">Độ tin cậy: {Math.round(result.confidence * 100)}%</p>
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wider ${
+                    result.isConfident ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'
+                  }`}
+                >
+                  {result.isConfident ? 'AI Dự đoán món ăn' : 'AI chưa chắc chắn'}
+                </span>
+                <h4 className="text-base font-extrabold text-slate-900 dark:text-white">{result.foodName}</h4>
+                {result.confidence !== null && (
+                  <p className="text-[11px] text-slate-500">Độ tin cậy: {Math.round(result.confidence * 100)}%</p>
+                )}
+                {!result.isConfident && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                    Kết quả có thể chưa chính xác, hãy thử ảnh rõ hơn nếu cần.
+                  </p>
+                )}
               </div>
             </div>
             <button
               onClick={handleSearchPredicted}
-              className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 shadow-md shadow-emerald-600/20"
+              className="flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 shadow-md shadow-emerald-600/20"
             >
               <span>Tìm quán ngay</span>
               <ArrowRight className="h-4 w-4" />
@@ -194,15 +237,53 @@ export function ImageSearchModal({ isOpen, onClose }: ImageSearchModalProps) {
           </div>
         )}
 
+        {/* Không nhận diện được món ăn */}
+        {unrecognizedMessage && (
+          <div
+            className="mt-4 flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60"
+            role="status"
+          >
+            <SearchX className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" />
+            <div>
+              <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">{unrecognizedMessage}</h4>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Hãy chụp gần hơn, đủ sáng và chỉ có một món trong khung hình, rồi chọn ảnh khác.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Lỗi request: 400/413 do ảnh, 503/mạng do dịch vụ */}
+        {requestError && (
+          <div
+            className="mt-4 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-900/40 dark:bg-rose-950/40"
+            role="alert"
+          >
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
+            <div>
+              <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                {requestError.retryable ? 'Không thể phân tích ảnh lúc này' : 'Ảnh không hợp lệ'}
+              </h4>
+              <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">{requestError.message}</p>
+            </div>
+          </div>
+        )}
+
         {/* Action Button */}
-        {previewUrl && !result && (
+        {previewUrl && !result && !unrecognizedMessage && !(requestError && !requestError.retryable) && (
           <button
             onClick={handleAnalyze}
             disabled={isAnalyzing}
             className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 py-3 text-xs font-bold text-white shadow-lg shadow-orange-500/25 transition-all hover:opacity-95 disabled:opacity-50"
           >
-            <Sparkles className="h-4 w-4 animate-spin" />
-            <span>{isAnalyzing ? 'AI đang phân tích ảnh...' : 'Phân tích món ăn bằng AI'}</span>
+            {requestError && !isAnalyzing ? (
+              <RefreshCw className="h-4 w-4" />
+            ) : (
+              <Sparkles className={`h-4 w-4 ${isAnalyzing ? 'animate-spin' : ''}`} />
+            )}
+            <span>
+              {isAnalyzing ? 'AI đang phân tích ảnh...' : requestError ? 'Thử lại' : 'Phân tích món ăn bằng AI'}
+            </span>
           </button>
         )}
       </div>

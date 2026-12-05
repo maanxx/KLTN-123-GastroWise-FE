@@ -1,111 +1,99 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { Camera, Sparkles, Upload, Flame, Scale, CheckCircle2, ShieldCheck, ArrowRight, Loader2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+
 import Link from 'next/link';
 
-import { Button, Card } from '@/components/ui';
-import { restaurantApi } from '@/lib/api/restaurant.api';
-import { RestaurantCard } from '@/components/features/restaurant/RestaurantCard';
+import { motion } from 'framer-motion';
+import {
+  AlertCircle,
+  Camera,
+  Sparkles,
+  Upload,
+  Flame,
+  Scale,
+  ShieldCheck,
+  ArrowRight,
+  Loader2,
+  RefreshCw,
+  SearchX,
+} from 'lucide-react';
 
-interface NutritionData {
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  fiber: number;
-  healthAdvice: string;
-}
+import { RestaurantCard } from '@/components/features/restaurant/RestaurantCard';
+import { Button, Card } from '@/components/ui';
+
+import {
+  classifyAiRequestError,
+  FOOD_IMAGE_ACCEPT,
+  parseImageSearchResponse,
+  validateFoodImageFile,
+  type AiRequestError,
+  type RecognizedFood,
+} from '@/lib/api/aiIntegration';
+import { restaurantApi } from '@/lib/api/restaurant.api';
+
+/**
+ * Trạng thái phân tích. Chỉ hiển thị dữ liệu Backend trả về:
+ * lỗi hoặc không nhận diện được thì không có món/dinh dưỡng nào được hiển thị.
+ */
+type AnalysisState =
+  | { status: 'idle' }
+  | { status: 'analyzing' }
+  | { status: 'recognized'; result: RecognizedFood }
+  | { status: 'unrecognized'; message: string }
+  | { status: 'error'; error: AiRequestError };
 
 export default function AiNutriPage() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [foodName, setFoodName] = useState<string | null>(null);
-  const [englishName, setEnglishName] = useState<string | null>(null);
-  const [similarDishes, setSimilarDishes] = useState<string[]>([]);
-  const [touristGuide, setTouristGuide] = useState<string | null>(null);
-  const [nutrition, setNutrition] = useState<NutritionData | null>(null);
-  const [restaurants, setRestaurants] = useState<any[]>([]);
+  const [analysis, setAnalysis] = useState<AnalysisState>({ status: 'idle' });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastFileRef = useRef<File | null>(null);
 
-  const getMockNutrition = (name: string): NutritionData => {
-    const lower = name.toLowerCase();
-    if (lower.includes('pho') || lower.includes('phở')) {
-      return {
-        calories: 485,
-        protein: 26,
-        carbs: 65,
-        fat: 12,
-        fiber: 4,
-        healthAdvice: 'Món ăn có tỷ lệ đạm và tinh bột cân bằng. Nước dùng nấu từ xương ống giàu canxi. Khuyên dùng thêm rau giá sống để bổ sung chất xơ!',
-      };
-    } else if (lower.includes('com') || lower.includes('cơm')) {
-      return {
-        calories: 620,
-        protein: 32,
-        carbs: 78,
-        fat: 18,
-        fiber: 3,
-        healthAdvice: 'Món ăn giàu năng lượng thích hợp cho bữa trưa. Tỷ lệ đạm từ sườn nướng cao giúp phát triển cơ bắp!',
-      };
-    } else if (lower.includes('bun') || lower.includes('bún')) {
-      return {
-        calories: 430,
-        protein: 22,
-        carbs: 58,
-        fat: 10,
-        fiber: 5,
-        healthAdvice: 'Món ăn thanh mát, vị chua nhẹ kích thích tiêu hóa. Hàm lượng Calo vừa phải suitable cho người giữ dáng!',
-      };
+  const analyzeFile = async (file: File) => {
+    setAnalysis({ status: 'analyzing' });
+    try {
+      const parsed = parseImageSearchResponse(await restaurantApi.searchByImage(file));
+      setAnalysis(
+        parsed.kind === 'recognized'
+          ? { status: 'recognized', result: parsed }
+          : { status: 'unrecognized', message: parsed.message },
+      );
+    } catch (err) {
+      setAnalysis({ status: 'error', error: classifyAiRequestError(err) });
     }
-    return {
-      calories: 510,
-      protein: 25,
-      carbs: 60,
-      fat: 14,
-      fiber: 4,
-      healthAdvice: 'Món ăn đáp ứng đủ 3 nhóm chất dinh dưỡng thiết yếu (Macro). Thích hợp cho bữa ăn chính trong ngày!',
-    };
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
-    const previewUrl = URL.createObjectURL(file);
-    setSelectedImage(previewUrl);
-    setIsAnalyzing(true);
-    setFoodName(null);
-    setEnglishName(null);
-    setSimilarDishes([]);
-    setTouristGuide(null);
-    setNutrition(null);
-    setRestaurants([]);
+    const invalidReason = validateFoodImageFile(file);
+    if (invalidReason) {
+      lastFileRef.current = null;
+      setAnalysis({
+        status: 'error',
+        error: { kind: 'invalid_input', status: null, message: invalidReason, retryable: false },
+      });
+      return;
+    }
 
-    try {
-      const res = await restaurantApi.searchByImage(file);
-      const detected = res?.detectedFood || 'Phở Bò Tái Nạm';
-      setFoodName(detected);
-      setEnglishName(res?.englishName || 'Vietnamese Special Dish');
-      setSimilarDishes(res?.similarDishes || ['Bún Bò Huế', 'Hủ Tiếu Nam Vang', 'Phở Gà']);
-      setTouristGuide(res?.touristGuide || 'A popular authentic Vietnamese dish cooked with aromatic fresh spices and served hot.');
-      setNutrition(getMockNutrition(detected));
-      setRestaurants(res?.data || []);
-    } catch (err) {
-      console.error(err);
-      // Fallback
-      const detected = 'Phở Bò Tái Nạm';
-      setFoodName(detected);
-      setEnglishName('Vietnamese Beef Noodle Soup (Pho)');
-      setSimilarDishes(['Bún Bò Huế', 'Phở Gà', 'Hủ Tiếu Nam Vang']);
-      setTouristGuide('A world-famous Vietnamese staple featuring aromatic bone broth, flat rice noodles, fresh herbs, and tender beef slices.');
-      setNutrition(getMockNutrition(detected));
-    } finally {
-      setIsAnalyzing(false);
+    lastFileRef.current = file;
+    setSelectedImage(URL.createObjectURL(file));
+    await analyzeFile(file);
+  };
+
+  const handleRetry = () => {
+    if (lastFileRef.current) {
+      void analyzeFile(lastFileRef.current);
     }
   };
+
+  const isAnalyzing = analysis.status === 'analyzing';
+  const recognized = analysis.status === 'recognized' ? analysis.result : null;
+  const nutrition = recognized?.nutrition ?? null;
+  const restaurants = recognized?.restaurants ?? [];
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-amber-50/50 via-white to-orange-50/30 pb-24 pt-28 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
@@ -133,7 +121,7 @@ export default function AiNutriPage() {
                 type="file"
                 ref={fileInputRef}
                 onChange={handleFileChange}
-                accept="image/*"
+                accept={FOOD_IMAGE_ACCEPT}
                 className="hidden"
               />
 
@@ -190,45 +178,88 @@ export default function AiNutriPage() {
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">Đang trích xuất đặc trưng hình ảnh & tính toán lượng Calo</p>
               </Card>
-            ) : foodName && nutrition ? (
+            ) : analysis.status === 'error' ? (
+              <Card
+                className="flex flex-col items-center justify-center p-12 text-center min-h-[360px] border-rose-200 dark:border-rose-900/40"
+                role="alert"
+              >
+                <AlertCircle className="h-12 w-12 text-rose-500 mb-3" />
+                <h3 className="font-heading font-bold text-slate-800 dark:text-slate-200">
+                  {analysis.error.retryable ? 'Không thể phân tích ảnh lúc này' : 'Ảnh không hợp lệ'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-1 max-w-sm">{analysis.error.message}</p>
+                {analysis.error.retryable && lastFileRef.current ? (
+                  <Button
+                    onClick={handleRetry}
+                    className="mt-5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 font-semibold text-white hover:from-amber-600 hover:to-orange-600"
+                  >
+                    <RefreshCw className="mr-2 h-4 w-4" />
+                    Thử lại
+                  </Button>
+                ) : (
+                  <p className="mt-4 text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Vui lòng chọn ảnh khác (JPG, PNG, WEBP, tối đa 8MB).
+                  </p>
+                )}
+              </Card>
+            ) : analysis.status === 'unrecognized' ? (
+              <Card className="flex flex-col items-center justify-center p-12 text-center min-h-[360px] border-dashed" role="status">
+                <SearchX className="h-12 w-12 text-slate-400 mb-3" />
+                <h3 className="font-heading font-bold text-slate-700 dark:text-slate-300">{analysis.message}</h3>
+                <p className="text-xs text-slate-500 mt-1 max-w-sm">
+                  Hãy chụp gần hơn, đủ sáng và chỉ có một món trong khung hình, rồi chọn ảnh khác.
+                </p>
+              </Card>
+            ) : recognized ? (
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
                 <Card className="p-6 border-amber-200/80 bg-white/80 backdrop-blur-md shadow-xl dark:border-amber-900/40 dark:bg-slate-900">
                   {/* Dish Title & English Translation for International Tourists */}
-                  <div className="mb-6 flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
+                  <div className="mb-6 flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
                     <div>
-                      <span className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                        AI Nhận Diện Thành Công
+                      <span
+                        className={`text-xs font-semibold uppercase tracking-wider ${
+                          recognized.isConfident ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {recognized.isConfident ? 'AI Nhận Diện Thành Công' : 'AI chưa chắc chắn về món này'}
                       </span>
                       <h2 className="font-heading text-2xl font-extrabold text-slate-900 dark:text-white">
-                        {foodName}
+                        {recognized.foodName}
                       </h2>
-                      {englishName && (
+                      {recognized.confidence !== null && (
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Độ tin cậy: {Math.round(recognized.confidence * 100)}%
+                        </p>
+                      )}
+                      {recognized.englishName && (
                         <p className="text-xs font-medium text-slate-500 italic mt-0.5">
-                          🌎 English name: <strong className="text-slate-700 dark:text-slate-300">{englishName}</strong>
+                          🌎 English name: <strong className="text-slate-700 dark:text-slate-300">{recognized.englishName}</strong>
                         </p>
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5 rounded-2xl bg-amber-500/10 px-4 py-2 font-extrabold text-amber-600 dark:text-amber-400">
-                      <Flame className="h-5 w-5 fill-amber-500 text-amber-500" />
-                      <span>{nutrition.calories} kcal</span>
-                    </div>
+                    {nutrition && (
+                      <div className="flex shrink-0 items-center gap-1.5 self-start rounded-2xl bg-amber-500/10 px-4 py-2 font-extrabold text-amber-600 sm:self-auto dark:text-amber-400">
+                        <Flame className="h-5 w-5 fill-amber-500 text-amber-500" />
+                        <span>{nutrition.calories} kcal</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Tourist Guide Explanation */}
-                  {touristGuide && (
+                  {recognized.touristGuide && (
                     <div className="mb-5 rounded-2xl border border-sky-100 bg-sky-50/60 p-3.5 text-xs text-sky-900 dark:border-sky-900/40 dark:bg-sky-950/40 dark:text-sky-200 leading-relaxed">
-                      💡 <strong className="text-sky-700 dark:text-sky-300">Tourist Culinary Guide:</strong> {touristGuide}
+                      💡 <strong className="text-sky-700 dark:text-sky-300">Tourist Culinary Guide:</strong> {recognized.touristGuide}
                     </div>
                   )}
 
                   {/* Similar Dishes Section */}
-                  {similarDishes && similarDishes.length > 0 && (
+                  {recognized.similarDishes.length > 0 && (
                     <div className="mb-6 rounded-2xl bg-amber-50/50 p-4 border border-amber-200/60 dark:bg-slate-800/40 dark:border-slate-700">
                       <span className="text-xs font-bold text-amber-800 dark:text-amber-300 mb-2 block">
                         🍜 Gợi ý món ăn tương đồng (Similar Dishes You Might Like):
                       </span>
                       <div className="flex flex-wrap gap-2">
-                        {similarDishes.map((dish, idx) => (
+                        {recognized.similarDishes.map((dish, idx) => (
                           <Link
                             key={idx}
                             href={`/?search=${encodeURIComponent(dish)}`}
@@ -242,36 +273,40 @@ export default function AiNutriPage() {
                     </div>
                   )}
 
-                  {/* Macros Breakdown Grid */}
-                  <div className="mb-6 grid grid-cols-4 gap-3 text-center">
-                    <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60">
-                      <span className="text-xs font-semibold text-slate-500">Đạm (Protein)</span>
-                      <p className="mt-1 text-base font-bold text-emerald-600 dark:text-emerald-400">{nutrition.protein}g</p>
+                  {nutrition ? (
+                    <>
+                      {/* Macros Breakdown Grid (số liệu từ AI NutritionInfo) */}
+                      <div className="mb-4 grid grid-cols-3 gap-3 text-center">
+                        <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60">
+                          <span className="text-xs font-semibold text-slate-500">Đạm (Protein)</span>
+                          <p className="mt-1 text-base font-bold text-emerald-600 dark:text-emerald-400">{nutrition.proteinG}g</p>
+                        </div>
+                        <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60">
+                          <span className="text-xs font-semibold text-slate-500">Tinh bột (Carbs)</span>
+                          <p className="mt-1 text-base font-bold text-amber-600 dark:text-amber-400">{nutrition.carbsG}g</p>
+                        </div>
+                        <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60">
+                          <span className="text-xs font-semibold text-slate-500">Chất béo (Fat)</span>
+                          <p className="mt-1 text-base font-bold text-rose-500">{nutrition.fatG}g</p>
+                        </div>
+                      </div>
+                      <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50 to-orange-50 p-4 dark:border-amber-900/40 dark:from-amber-950/40 dark:to-slate-900">
+                        <div className="mb-1 flex items-center gap-2 font-bold text-amber-900 dark:text-amber-300 text-xs">
+                          <ShieldCheck className="h-4 w-4 text-amber-600" />
+                          GIÁ TRỊ DINH DƯỠNG ƯỚC TÍNH
+                        </div>
+                        <p className="text-xs text-slate-700 leading-relaxed dark:text-slate-300">
+                          {nutrition.servingDesc
+                            ? `Tính cho ${nutrition.servingDesc}. Số liệu tham khảo, có thể khác tùy khẩu phần thực tế.`
+                            : 'Số liệu tham khảo cho một khẩu phần tiêu chuẩn, có thể khác tùy khẩu phần thực tế.'}
+                        </p>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                      Chưa có dữ liệu dinh dưỡng cho món này.
                     </div>
-                    <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60">
-                      <span className="text-xs font-semibold text-slate-500">Tinh bột (Carbs)</span>
-                      <p className="mt-1 text-base font-bold text-amber-600 dark:text-amber-400">{nutrition.carbs}g</p>
-                    </div>
-                    <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60">
-                      <span className="text-xs font-semibold text-slate-500">Chất béo (Fat)</span>
-                      <p className="mt-1 text-base font-bold text-rose-500">{nutrition.fat}g</p>
-                    </div>
-                    <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60">
-                      <span className="text-xs font-semibold text-slate-500">Chất xơ (Fiber)</span>
-                      <p className="mt-1 text-base font-bold text-teal-600 dark:text-teal-400">{nutrition.fiber}g</p>
-                    </div>
-                  </div>
-
-                  {/* AI Advice */}
-                  <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50 to-orange-50 p-4 dark:border-amber-900/40 dark:from-amber-950/40 dark:to-slate-900">
-                    <div className="mb-1 flex items-center gap-2 font-bold text-amber-900 dark:text-amber-300 text-xs">
-                      <ShieldCheck className="h-4 w-4 text-amber-600" />
-                      TƯ VẤN DINH DƯỠNG TỪ AI GASTROWISE
-                    </div>
-                    <p className="text-xs text-slate-700 leading-relaxed dark:text-slate-300">
-                      {nutrition.healthAdvice}
-                    </p>
-                  </div>
+                  )}
                 </Card>
               </motion.div>
             ) : (
@@ -289,12 +324,12 @@ export default function AiNutriPage() {
         </div>
 
         {/* Serving Restaurants Section */}
-        {restaurants && restaurants.length > 0 && (
+        {recognized && restaurants.length > 0 && (
           <div className="mt-12">
             <div className="mb-6 flex items-center justify-between">
               <div>
                 <h3 className="font-heading text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  Top Quán Ăn Nổi Bật Bán &ldquo;{foodName}&rdquo;
+                  Top Quán Ăn Nổi Bật Bán &ldquo;{recognized?.foodName}&rdquo;
                   <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs text-amber-800">
                     {restaurants.length} quán ngon
                   </span>
@@ -304,7 +339,7 @@ export default function AiNutriPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {restaurants.map((res: any) => (
+              {(restaurants as any[]).map((res: any) => (
                 <RestaurantCard key={res._id || res.id} restaurant={res} />
               ))}
             </div>

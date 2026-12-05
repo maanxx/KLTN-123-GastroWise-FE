@@ -14,6 +14,7 @@
     "src/lib/api/config.ts",
     "src/lib/utils/storage.ts",
     "src/lib/api/axiosClient.ts",
+    "src/lib/api/aiIntegration.ts",
     "src/lib/api/__tests__/**/*.ts"
   ]
 }
