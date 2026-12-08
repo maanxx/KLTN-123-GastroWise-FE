@@ -89,14 +89,19 @@ describe('resolveRestaurantStatus', () => {
     assert.equal(resolveRestaurantStatus(' Pending '), 'pending');
   });
 
-  it('thiếu status thì coi là open như backend', () => {
-    assert.equal(resolveRestaurantStatus(undefined), 'open');
-    assert.equal(resolveRestaurantStatus(null), 'open');
+  it('thiếu hoặc rỗng thì null (không suy ra open)', () => {
+    assert.equal(resolveRestaurantStatus(undefined), null);
+    assert.equal(resolveRestaurantStatus(null), null);
+    assert.equal(resolveRestaurantStatus(''), null);
+    assert.equal(resolveRestaurantStatus('   '), null);
   });
 
-  it('giá trị lạ thì không hiển thị nhãn', () => {
+  it('giá trị lạ hoặc sai kiểu thì null (không hiển thị nhãn)', () => {
     assert.equal(resolveRestaurantStatus('archived'), null);
+    assert.equal(resolveRestaurantStatus('opened'), null);
     assert.equal(resolveRestaurantStatus(1), null);
+    assert.equal(resolveRestaurantStatus(true), null);
+    assert.equal(resolveRestaurantStatus({ status: 'open' }), null);
   });
 });
 

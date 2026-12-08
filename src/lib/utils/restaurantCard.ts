@@ -87,12 +87,12 @@ export function selectDisplayTags(
 }
 
 /**
- * Trạng thái hoạt động theo schema Core. Document cũ không có `status`
- * được backend coi là `open` (xem `publicVisibilityFilter`), nên ở đây cũng vậy.
- * Giá trị lạ trả về `null` để card không hiển thị nhãn sai.
+ * Trạng thái hoạt động theo schema Core, chỉ khi dữ liệu THỰC SỰ có giá trị hợp lệ.
+ * `status` null/thiếu vẫn lọt qua danh sách công khai (`publicVisibilityFilter`) nhưng
+ * không có nghĩa quán đã được xác minh đang hoạt động, nên không suy ra `open`.
+ * Thiếu, rỗng hoặc giá trị lạ đều trả về `null` để card không hiển thị badge.
  */
 export function resolveRestaurantStatus(raw: unknown): RestaurantStatus | null {
-  if (raw === undefined || raw === null || raw === '') return 'open';
   if (typeof raw !== 'string') return null;
   const normalized = raw.trim().toLowerCase();
   return (RESTAURANT_STATUSES as readonly string[]).includes(normalized)
