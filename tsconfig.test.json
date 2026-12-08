@@ -15,6 +15,10 @@
     "src/lib/utils/storage.ts",
     "src/lib/api/axiosClient.ts",
     "src/lib/api/aiIntegration.ts",
-    "src/lib/api/__tests__/**/*.ts"
+    "src/lib/api/__tests__/**/*.ts",
+    "src/lib/constants/app.ts",
+    "src/lib/constants/restaurant-card.ts",
+    "src/lib/utils/restaurantCard.ts",
+    "src/lib/utils/__tests__/**/*.ts"
   ]
 }

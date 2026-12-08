@@ -169,5 +169,20 @@
   "alert.login_required": "Please login to create an itinerary!",
   "alert.itinerary_create_error": "Failed to create itinerary, please try again!",
   "alert.ai_server_error": "Error connecting to AI server. Please try again later!",
-  "alert.register_error": "Registration failed. Email may already exist."
+  "alert.register_error": "Registration failed. Email may already exist.",
+  "restaurantCard.status.open": "Operating",
+  "restaurantCard.status.closed": "Closed",
+  "restaurantCard.status.pending": "Pending review",
+  "restaurantCard.featured": "AI pick",
+  "restaurantCard.verified": "Verified restaurant",
+  "restaurantCard.addFavorite": "Add to favorites",
+  "restaurantCard.removeFavorite": "Remove from favorites",
+  "restaurantCard.rating": "Rating",
+  "restaurantCard.reviews": "reviews",
+  "restaurantCard.moreTags": "{count} more tags",
+  "restaurantCard.address": "Address",
+  "restaurantCard.noAddress": "Address not available yet",
+  "restaurantCard.price": "Price range",
+  "restaurantCard.openingTime": "Opening hours",
+  "restaurantCard.distance": "Distance"
 }
