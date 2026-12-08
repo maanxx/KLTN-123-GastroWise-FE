@@ -12,7 +12,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\"",
     "type-check": "tsc --noEmit",
-    "test": "rm -rf .temp/test-dist && tsc -p tsconfig.test.json && node --test .temp/test-dist/lib/api/__tests__/*.test.js && rm -rf .temp/test-dist",
+    "test": "rm -rf .temp/test-dist && tsc -p tsconfig.test.json && node --test .temp/test-dist/lib/api/__tests__/*.test.js .temp/test-dist/lib/utils/__tests__/*.test.js && rm -rf .temp/test-dist",
     "prepare": "husky",
     "secretlint": "secretlint \"**/*\""
   },

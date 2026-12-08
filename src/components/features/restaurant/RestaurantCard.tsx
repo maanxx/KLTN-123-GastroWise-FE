@@ -1,23 +1,48 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+
 import Image from 'next/image';
 import Link from 'next/link';
-import { Star, MapPin, Heart, Clock, DollarSign } from 'lucide-react';
+
+import { BadgeCheck, Clock, Heart, MapPin, Navigation, Sparkles, Star, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
+
 import { Card } from '@/components/ui';
-import { useAuthStore } from '@/stores/useAuthStore';
+
 import { useGetFavorites, useToggleFavorite } from '@/hooks/queries/useFavorite';
 import { useTranslation } from '@/hooks/useTranslation';
-import { getRestaurantUrl } from '@/lib/utils/slug';
-import type { Restaurant } from '@/lib/api/restaurant.api';
 
+import type { Restaurant } from '@/lib/api/restaurant.api';
+import type { RestaurantStatus } from '@/lib/constants/restaurant-card';
+import { cn, formatDistance } from '@/lib/utils';
+import {
+  formatPriceRange,
+  resolveDisplayRating,
+  resolveRestaurantStatus,
+} from '@/lib/utils/restaurantCard';
+import { getRestaurantUrl } from '@/lib/utils/slug';
+
+import { useAuthStore } from '@/stores/useAuthStore';
 import { useFavoritesStore } from '@/stores/useFavoritesStore';
+
+import { RestaurantCardTags } from './RestaurantCardTags';
 
 interface RestaurantCardProps {
   restaurant: Restaurant;
+  /** Bộ lọc tag đang chọn (chuỗi "a, b"): tag trùng sẽ được ưu tiên hiển thị trên card. */
   activeTags?: string;
 }
+
+// Màu và nhãn cho badge trạng thái hoạt động (theo `status` của Core, không phải giờ mở cửa).
+const STATUS_BADGE_STYLES: Record<
+  RestaurantStatus,
+  { badge: string; dot: string; fallback: string }
+> = {
+  open: { badge: 'bg-white/90 text-slate-800', dot: 'bg-emerald-500', fallback: 'Đang hoạt động' },
+  closed: { badge: 'bg-rose-600/95 text-white', dot: 'bg-white', fallback: 'Đã đóng cửa' },
+  pending: { badge: 'bg-amber-500/95 text-white', dot: 'bg-white', fallback: 'Chờ duyệt' },
+};
 
 export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, activeTags }) => {
   const { isAuthenticated } = useAuthStore();
@@ -25,8 +50,10 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
   const toggleMutation = useToggleFavorite();
   const { t } = useTranslation();
   const toggleLocalFavorite = useFavoritesStore((state) => state.toggleFavorite);
-  const isLocalFavorite = useFavoritesStore((state) => state.isFavorite((restaurant as any)._id || restaurant.id));
-  
+  const isLocalFavorite = useFavoritesStore((state) =>
+    state.isFavorite((restaurant as any)._id || restaurant.id),
+  );
+
   const [isFavorited, setIsFavorited] = useState(false);
 
   const rId = (restaurant as any)._id || restaurant.id;
@@ -35,7 +62,7 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
   const priceRange = (restaurant as any).priceRange || restaurant.priceRange;
   const isVerified = Boolean((restaurant as any).isVerified);
   const isFeatured = Boolean((restaurant as any).isFeatured);
-  const status = (restaurant as any).status || 'open';
+  const status = resolveRestaurantStatus((restaurant as any).status);
 
   useEffect(() => {
     if (favorites) {
@@ -62,7 +89,12 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
     if (isAuthenticated) {
       toggleMutation.mutate(rId, {
         onSuccess: (data) => {
-          toast.success(data?.message || (newFavState ? `Đã thêm "${name}" vào danh sách Yêu thích!` : `Đã xoá "${name}" khỏi danh sách Yêu thích.`));
+          toast.success(
+            data?.message ||
+              (newFavState
+                ? `Đã thêm "${name}" vào danh sách Yêu thích!`
+                : `Đã xoá "${name}" khỏi danh sách Yêu thích.`),
+          );
         },
         onError: () => {
           setIsFavorited(!newFavState);
@@ -79,118 +111,161 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
   const imageSrc = (restaurant as any).avatarUrl || restaurant.cover_image || placeholderImage;
   const openingTime = (restaurant as any).openingTime || restaurant.openingTime;
 
-  let cuisineTags: string[] = [];
-  const dbTags = (restaurant as any).tags || restaurant.cuisine;
-  
-  if (dbTags) {
-    if (Array.isArray(dbTags)) {
-      cuisineTags = dbTags.map((t: string) => String(t).trim());
-    } else if (typeof dbTags === 'string') {
-      cuisineTags = dbTags.split(',').map((t: string) => t.trim());
-    }
-  } else {
-    cuisineTags = ['Nhà hàng'];
-  }
-
-  const rawRating = (restaurant as any).diemTrungBinh 
-    ? Number((restaurant as any).diemTrungBinh) 
-    : restaurant.rating_avg 
-      ? Number(restaurant.rating_avg) 
-      : null;
-
-  const rating = rawRating ? (rawRating > 5 ? rawRating / 2 : rawRating) : null;
+  const rating = resolveDisplayRating((restaurant as any).diemTrungBinh, restaurant.rating_avg);
+  const reviewsCount = Number((restaurant as any).reviewsCount) || 0;
+  const formattedPrice = formatPriceRange(priceRange);
+  const distanceMeters = Number(restaurant.distance_m);
+  const hasDistance = Number.isFinite(distanceMeters) && distanceMeters > 0;
+  const statusStyle = status ? STATUS_BADGE_STYLES[status] : null;
 
   return (
-    <Link href={getRestaurantUrl(restaurant)} className="block h-full group">
-      <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300 cursor-pointer flex flex-col h-full">
-        <div className="relative h-48 w-full overflow-hidden">
+    <Link
+      href={getRestaurantUrl(restaurant)}
+      className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+    >
+      <Card className="flex h-full flex-col overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg">
+        {/* Ảnh: tỷ lệ cố định để mọi card trong lưới/slider cao bằng nhau */}
+        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
           <Image
             src={imageSrc}
             alt={name}
             fill
-            className="object-cover group-hover:scale-105 transition-transform duration-500"
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
-          
-          {/* Status & Feature Badges */}
-          <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-            {status === 'closed' && (
-              <span className="rounded-full bg-rose-600/95 px-2.5 py-0.5 text-[11px] font-bold text-white shadow backdrop-blur-sm">
-                🔴 Đóng cửa
-              </span>
+            className={cn(
+              'object-cover transition-transform duration-500 group-hover:scale-105',
+              status === 'closed' && 'grayscale',
             )}
-            {isVerified && (
-              <span className="rounded-full bg-emerald-600/95 px-2.5 py-0.5 text-[11px] font-bold text-white shadow backdrop-blur-sm">
-                🛡️ Quán uy tín
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+          />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent" />
+
+          {/* Trạng thái hoạt động + AI đề xuất (góc trên trái) */}
+          <div className="absolute left-2.5 top-2.5 z-10 flex max-w-[calc(100%-3.75rem)] flex-wrap gap-1">
+            {statusStyle && status && (
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4 shadow-sm backdrop-blur-sm',
+                  statusStyle.badge,
+                )}
+              >
+                <span
+                  className={cn('h-1.5 w-1.5 rounded-full', statusStyle.dot)}
+                  aria-hidden="true"
+                />
+                {t(`restaurantCard.status.${status}`, statusStyle.fallback)}
               </span>
             )}
             {isFeatured && (
-              <span className="rounded-full bg-purple-600/95 px-2.5 py-0.5 text-[11px] font-bold text-white shadow backdrop-blur-sm">
-                ✨ AI Đề xuất
+              <span className="inline-flex items-center gap-1 rounded-full bg-violet-600/95 px-2 py-0.5 text-[11px] font-semibold leading-4 text-white shadow-sm backdrop-blur-sm">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                {t('restaurantCard.featured', 'AI đề xuất')}
               </span>
             )}
           </div>
 
-          <button 
+          <button
+            type="button"
             onClick={handleToggleFavorite}
-            className={`absolute top-3 right-3 p-2 rounded-full backdrop-blur-md transition-all z-10 ${
-              isFavorited ? 'bg-white text-red-500 shadow-md' : 'bg-black/30 text-white hover:bg-black/50 hover:text-red-400'
-            }`}
+            aria-pressed={isFavorited}
+            aria-label={
+              isFavorited
+                ? t('restaurantCard.removeFavorite', 'Bỏ khỏi yêu thích')
+                : t('restaurantCard.addFavorite', 'Thêm vào yêu thích')
+            }
+            className={cn(
+              'absolute right-2.5 top-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-md transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
+              isFavorited
+                ? 'bg-white text-red-500 shadow-md'
+                : 'bg-black/30 text-white hover:bg-black/50 hover:text-red-400',
+            )}
           >
-            <Heart className={`w-5 h-5 ${isFavorited ? 'fill-red-500' : ''}`} />
+            <Heart className={cn('h-[18px] w-[18px]', isFavorited && 'fill-red-500')} />
           </button>
 
-          {rating && (
-            <div className="absolute bottom-3 left-3 text-white flex items-center bg-black/40 px-2 py-1 rounded backdrop-blur-sm">
-              <Star className="w-4 h-4 text-yellow-400 fill-yellow-400 mr-1" />
-              <span className="text-sm font-semibold">{rating.toFixed(1)}</span>
+          {rating !== null && (
+            <div
+              className="absolute bottom-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-white backdrop-blur-sm"
+              aria-label={`${t('restaurantCard.rating', 'Điểm đánh giá')} ${rating.toFixed(1)}/5`}
+            >
+              <Star className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" aria-hidden="true" />
+              <span className="text-xs font-semibold">{rating.toFixed(1)}</span>
+              {reviewsCount > 0 && (
+                <span className="text-[11px] text-white/80">
+                  ({reviewsCount}
+                  <span className="sr-only"> {t('restaurantCard.reviews', 'lượt đánh giá')}</span>)
+                </span>
+              )}
             </div>
           )}
         </div>
-        <div className="p-4 flex flex-col flex-1">
-          <div className="flex justify-between items-start mb-2">
-            <h3 className="font-bold text-lg text-gray-900 line-clamp-1 flex-1">{name}</h3>
-          </div>
-          
-          {cuisineTags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mb-3">
-              {cuisineTags.map((tag: string, idx: number) => (
-                <span 
-                  key={idx}
-                  className="inline-flex px-2 py-0.5 text-xs font-medium rounded-md border border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-400"
-                >
-                  {t(`tag.${tag}`, tag)}
-                </span>
-              ))}
-            </div>
-          )}
-          
-          <div className="flex items-start text-sm text-slate-600 font-medium mt-2">
-            <MapPin className="w-4 h-4 mr-1.5 flex-shrink-0 mt-0.5 text-slate-400" />
-            <span className="line-clamp-1">{address || 'Đang cập nhật địa chỉ'}</span>
+
+        <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
+          {/* Tên: tối đa 2 dòng, luôn giữ chiều cao 2 dòng để card thẳng hàng */}
+          <div className="flex items-start gap-1">
+            <h3
+              className="line-clamp-2 min-h-[2.5rem] flex-1 font-heading text-[15px] font-semibold leading-5 text-slate-900 dark:text-slate-100"
+              title={name}
+            >
+              {name}
+            </h3>
+            {isVerified && (
+              <span
+                className="mt-0.5 flex-shrink-0"
+                title={t('restaurantCard.verified', 'Quán uy tín')}
+              >
+                <BadgeCheck className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                <span className="sr-only">{t('restaurantCard.verified', 'Quán uy tín')}</span>
+              </span>
+            )}
           </div>
 
-          {(openingTime || priceRange) && (
-            <div className="flex flex-col gap-2 text-sm text-slate-600 font-medium mt-2">
-              {openingTime && (
-                <div className="flex items-start">
-                  <Clock className="w-4 h-4 mr-1.5 flex-shrink-0 mt-0.5 text-slate-400" />
-                  <span className="line-clamp-1">{openingTime}</span>
-                </div>
-              )}
-              {priceRange && (
-                <div className="flex items-start">
-                  <DollarSign className="w-4 h-4 mr-1.5 flex-shrink-0 mt-0.5 text-slate-400" />
-                  <span className="line-clamp-1">{priceRange}</span>
-                </div>
-              )}
-            </div>
+          {/* Tag: tối đa 3 + "+N", 1 dòng cố định */}
+          <RestaurantCardTags
+            rawTags={(restaurant as any).tags || restaurant.cuisine}
+            activeTags={activeTags}
+          />
+
+          {/* Địa chỉ: 1 dòng */}
+          <p
+            className="flex min-w-0 items-center gap-1.5 text-[13px] text-slate-500 dark:text-slate-400"
+            title={address || undefined}
+          >
+            <MapPin className="h-3.5 w-3.5 flex-shrink-0 text-slate-400" aria-hidden="true" />
+            <span className="sr-only">{t('restaurantCard.address', 'Địa chỉ')}: </span>
+            <span className="truncate">
+              {address || t('restaurantCard.noAddress', 'Đang cập nhật địa chỉ')}
+            </span>
+          </p>
+
+          {openingTime && (
+            <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-slate-500 dark:text-slate-400">
+              <Clock className="h-3.5 w-3.5 flex-shrink-0 text-slate-400" aria-hidden="true" />
+              <span className="sr-only">{t('restaurantCard.openingTime', 'Giờ mở cửa')}: </span>
+              <span className="truncate">{openingTime}</span>
+            </p>
           )}
-          
-          {restaurant.distance_m && (
-            <div className="mt-2 text-xs font-medium text-primary-600">
-              Cách bạn: {(restaurant.distance_m / 1000).toFixed(1)} km
+
+          {/* Giá + khoảng cách: dồn xuống đáy card */}
+          {(formattedPrice || hasDistance) && (
+            <div className="mt-auto flex min-w-0 items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[13px] dark:border-slate-800">
+              {formattedPrice ? (
+                <span className="flex min-w-0 items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                  <Wallet
+                    className="h-3.5 w-3.5 flex-shrink-0 text-primary-600"
+                    aria-hidden="true"
+                  />
+                  <span className="sr-only">{t('restaurantCard.price', 'Mức giá')}: </span>
+                  <span className="truncate">{formattedPrice}</span>
+                </span>
+              ) : (
+                <span />
+              )}
+              {hasDistance && (
+                <span className="flex flex-shrink-0 items-center gap-1 font-medium text-primary-600">
+                  <Navigation className="h-3 w-3" aria-hidden="true" />
+                  <span className="sr-only">{t('restaurantCard.distance', 'Khoảng cách')}: </span>
+                  {formatDistance(distanceMeters)}
+                </span>
+              )}
             </div>
           )}
         </div>

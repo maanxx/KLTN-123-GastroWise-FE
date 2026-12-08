@@ -173,5 +173,20 @@
   "alert.login_required": "Vui lòng đăng nhập để tạo lộ trình!",
   "alert.itinerary_create_error": "Không tạo được lộ trình, vui lòng thử lại!",
   "alert.ai_server_error": "Lỗi khi kết nối với máy chủ AI. Vui lòng thử lại sau!",
-  "alert.register_error": "Đăng ký thất bại. Email có thể đã tồn tại."
+  "alert.register_error": "Đăng ký thất bại. Email có thể đã tồn tại.",
+  "restaurantCard.status.open": "Đang hoạt động",
+  "restaurantCard.status.closed": "Đã đóng cửa",
+  "restaurantCard.status.pending": "Chờ duyệt",
+  "restaurantCard.featured": "AI đề xuất",
+  "restaurantCard.verified": "Quán uy tín",
+  "restaurantCard.addFavorite": "Thêm vào yêu thích",
+  "restaurantCard.removeFavorite": "Bỏ khỏi yêu thích",
+  "restaurantCard.rating": "Điểm đánh giá",
+  "restaurantCard.reviews": "lượt đánh giá",
+  "restaurantCard.moreTags": "Thêm {count} tag khác",
+  "restaurantCard.address": "Địa chỉ",
+  "restaurantCard.noAddress": "Đang cập nhật địa chỉ",
+  "restaurantCard.price": "Mức giá",
+  "restaurantCard.openingTime": "Giờ mở cửa",
+  "restaurantCard.distance": "Khoảng cách"
 }
