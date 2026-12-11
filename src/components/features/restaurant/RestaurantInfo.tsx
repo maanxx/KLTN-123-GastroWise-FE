@@ -5,7 +5,7 @@ import { Clock, MapPin, Phone } from 'lucide-react';
 
 import { Card } from '@/components/ui';
 import { BookingModal } from './BookingModal';
-import type { Restaurant } from '@/types/restaurant';
+import type { RestaurantDetail } from '@/lib/utils/restaurantDetail';
 
 import dynamic from 'next/dynamic';
 
@@ -19,7 +19,7 @@ const RestaurantMap = dynamic(() => import('./RestaurantMap'), {
 });
 
 interface RestaurantInfoProps {
-  restaurant: any;
+  restaurant: RestaurantDetail;
 }
 
 export function RestaurantInfo({ restaurant }: RestaurantInfoProps) {
@@ -32,7 +32,7 @@ export function RestaurantInfo({ restaurant }: RestaurantInfoProps) {
         Giới thiệu chung
       </h2>
       <p className="text-slate-600 dark:text-slate-300 mb-8 leading-relaxed whitespace-pre-wrap">
-        {restaurant.description}
+        {restaurant.description || 'Quán chưa có phần giới thiệu.'}
       </p>
 
       <div className="flex flex-col space-y-6">
@@ -61,9 +61,17 @@ export function RestaurantInfo({ restaurant }: RestaurantInfoProps) {
             <Clock className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                {restaurant.openTime} - {restaurant.closeTime}
+                {restaurant.openTime && restaurant.closeTime
+                  ? `${restaurant.openTime} - ${restaurant.closeTime}`
+                  : 'Chưa có giờ mở cửa'}
               </p>
-              <p className="text-xs text-green-600 font-medium mt-1">Đang mở cửa</p>
+              {/* Only the stored status; opening hours alone do not tell whether it is open now. */}
+              {restaurant.status === 'open' && (
+                <p className="text-xs text-green-600 font-medium mt-1">Đang hoạt động</p>
+              )}
+              {restaurant.status === 'closed' && (
+                <p className="text-xs text-rose-600 font-medium mt-1">Đã đóng cửa</p>
+              )}
             </div>
           </div>
 
@@ -71,9 +79,16 @@ export function RestaurantInfo({ restaurant }: RestaurantInfoProps) {
           <div className="flex items-start gap-3">
             <Phone className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-bold text-primary-600 dark:text-primary-400 hover:underline cursor-pointer">
-                {restaurant.phone}
-              </p>
+              {restaurant.phone ? (
+                <a
+                  href={`tel:${restaurant.phone}`}
+                  className="text-sm font-bold text-primary-600 dark:text-primary-400 hover:underline"
+                >
+                  {restaurant.phone}
+                </a>
+              ) : (
+                <p className="text-sm text-slate-500">Chưa có số điện thoại</p>
+              )}
             </div>
           </div>
         </div>

@@ -13,6 +13,7 @@ import {
 import { useGetRestaurantById, useGetRestaurantMenu } from '@/hooks/queries/useRestaurants';
 import { useGetReviews } from '@/hooks/queries/useReviews';
 import { extractObjectId } from '@/lib/api/config';
+import { toRestaurantDetail } from '@/lib/utils/restaurantDetail';
 
 export default function RestaurantDetailPage({ params }: { params: { id: string } }) {
   const cleanId = extractObjectId(params.id);
@@ -40,54 +41,7 @@ export default function RestaurantDetailPage({ params }: { params: { id: string 
     notFound();
   }
 
-  const [openTime, closeTime] = apiRestaurant.openingTime ? apiRestaurant.openingTime.split(' - ') : ['08:00', '22:00'];
-
-  const restaurant: any = {
-    id: apiRestaurant._id || apiRestaurant.id,
-    name: apiRestaurant.tenQuan || apiRestaurant.name,
-    address: apiRestaurant.diaChi || apiRestaurant.address,
-    lat: apiRestaurant.lat,
-    lng: apiRestaurant.lon || apiRestaurant.lng,
-    coverImage: apiRestaurant.avatarUrl || apiRestaurant.cover_image || `https://picsum.photos/seed/${apiRestaurant._id}/1200/500`,
-    rating: apiRestaurant.diemTrungBinh 
-      ? (Number(apiRestaurant.diemTrungBinh) > 5 
-          ? (Number(apiRestaurant.diemTrungBinh) / 2).toFixed(1) 
-          : Number(apiRestaurant.diemTrungBinh).toFixed(1)) 
-      : '5.0',
-    cuisineTypes: Array.isArray(apiRestaurant.tags)
-      ? apiRestaurant.tags.map((t: any) => String(t).trim())
-      : typeof apiRestaurant.tags === 'string'
-      ? apiRestaurant.tags.split(',').map((t: string) => t.trim())
-      : ['Nhà hàng'],
-    description: apiRestaurant.description || '',
-    phone: apiRestaurant.contactPhone || 'Đang cập nhật',
-    shopeeUrl: apiRestaurant.urlGoc 
-      ? (apiRestaurant.urlGoc.startsWith('http') ? apiRestaurant.urlGoc : `https://shopeefood.vn${apiRestaurant.urlGoc.startsWith('/') ? '' : '/'}${apiRestaurant.urlGoc}`) 
-      : null,
-    openTime: openTime,
-    closeTime: closeTime,
-    status: apiRestaurant.status || 'open',
-    isVerified: Boolean(apiRestaurant.isVerified),
-    isFeatured: Boolean(apiRestaurant.isFeatured),
-    menu: menu.length > 0 ? menu.map((item: any) => ({
-      id: item._id || item.id,
-      name: item.name,
-      description: item.description,
-      price: Number(item.price),
-      image: item.image || item.image_url || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&q=80',
-      isAvailable: item.isAvailable !== false,
-      isFeatured: Boolean(item.isFeatured),
-      isPopular: Boolean(item.isPopular),
-    })) : [],
-    reviews: reviews.length > 0 ? reviews.map((rev: any) => ({
-      id: rev._id || rev.id,
-      author: rev.userName || rev.userId?.username || rev.full_name || 'Khách hàng',
-      userAvatar: rev.userId?.picture || rev.avatar_url || `https://ui-avatars.com/api/?name=${rev.userName || rev.full_name || 'U'}`,
-      rating: Number(rev.rating || rev.diemReview || 5),
-      date: new Date(rev.createdAt || rev.created_at || Date.now()).toLocaleDateString('vi-VN'),
-      content: rev.comment || rev.noiDung,
-    })) : [],
-  };
+  const restaurant = toRestaurantDetail(apiRestaurant, menu, reviews);
 
   return (
     <div className="min-h-screen bg-primary-50/30 pb-24 dark:bg-transparent">

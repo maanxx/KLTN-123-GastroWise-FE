@@ -3,18 +3,18 @@
 import { useState, useRef, useEffect } from 'react';
 import { Star } from 'lucide-react';
 
-import type { Review } from '@/types/restaurant';
 import { Button, Card } from '@/components/ui';
+import { averageReviewRating, type DetailReview } from '@/lib/utils/restaurantDetail';
 import { ReviewModal } from './ReviewModal';
 import { AiReviewSummaryCard } from './AiReviewSummaryCard';
 
 interface RestaurantReviewsProps {
-  reviews: Review[];
+  reviews: DetailReview[];
   restaurantId?: string;
   restaurantName?: string;
 }
 
-function ReviewItem({ review }: { review: Review }) {
+function ReviewItem({ review }: { review: DetailReview }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isTruncated, setIsTruncated] = useState(false);
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -30,22 +30,24 @@ function ReviewItem({ review }: { review: Review }) {
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 font-bold text-primary-700 dark:bg-primary-900/50 dark:text-primary-400">
-            {(review.author || review.userName || 'U').charAt(0)}
+            {(review.author || 'U').charAt(0)}
           </div>
           <div>
             <h4 className="font-semibold text-slate-900 dark:text-white">
-              {review.author || review.userName}
+              {review.author}
             </h4>
-            <span className="text-xs text-slate-500">{review.date}</span>
+            {review.date && <span className="text-xs text-slate-500">{review.date}</span>}
           </div>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg bg-secondary-50 px-2 py-1 dark:bg-secondary-900/20">
-          <Star className="h-4 w-4 fill-secondary-500 text-secondary-500" />
-          <span className="font-semibold text-secondary-700 dark:text-secondary-400">
-            {review.rating}
-          </span>
-        </div>
+        {review.rating !== null && (
+          <div className="flex items-center gap-1 rounded-lg bg-secondary-50 px-2 py-1 dark:bg-secondary-900/20">
+            <Star className="h-4 w-4 fill-secondary-500 text-secondary-500" />
+            <span className="font-semibold text-secondary-700 dark:text-secondary-400">
+              {review.rating}
+            </span>
+          </div>
+        )}
       </div>
 
       <p
@@ -70,9 +72,7 @@ export function RestaurantReviews({ reviews, restaurantId, restaurantName }: Res
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(3);
 
-  const averageRating = reviews.length > 0
-    ? (reviews.reduce((acc, curr) => acc + (curr.rating || 5), 0) / reviews.length).toFixed(1)
-    : '5.0';
+  const averageRating = averageReviewRating(reviews);
 
   return (
     <>
@@ -84,7 +84,9 @@ export function RestaurantReviews({ reviews, restaurantId, restaurantName }: Res
             </h2>
             <div className="mt-1 flex items-center gap-2">
               <Star className="h-5 w-5 fill-amber-500 text-amber-500" />
-              <span className="font-bold text-slate-900 dark:text-white">{averageRating}</span>
+              <span className="font-bold text-slate-900 dark:text-white">
+                {averageRating !== null ? averageRating.toFixed(1) : 'Chưa có điểm'}
+              </span>
               <span className="text-slate-500">({reviews.length} đánh giá)</span>
             </div>
           </div>
@@ -96,7 +98,7 @@ export function RestaurantReviews({ reviews, restaurantId, restaurantName }: Res
 
         <div className="space-y-6">
           {reviews.slice(0, visibleCount).map((review) => (
-            <ReviewItem key={review.id || Math.random().toString()} review={review} />
+            <ReviewItem key={review.id} review={review} />
           ))}
         </div>
 
