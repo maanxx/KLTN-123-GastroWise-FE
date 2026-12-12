@@ -6,12 +6,12 @@ import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui';
-import type { Restaurant } from '@/types/restaurant';
+import type { RestaurantDetail } from '@/lib/utils/restaurantDetail';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useGetFavorites, useToggleFavorite } from '@/hooks/queries/useFavorite';
 
 interface RestaurantHeroProps {
-  restaurant: Restaurant;
+  restaurant: RestaurantDetail;
 }
 
 export function RestaurantHero({ restaurant }: RestaurantHeroProps) {
@@ -23,7 +23,7 @@ export function RestaurantHero({ restaurant }: RestaurantHeroProps) {
 
   useEffect(() => {
     if (favorites) {
-      const targetId = restaurant.id || (restaurant as any)._id;
+      const targetId = restaurant.id;
       setIsFavorited(
         favorites.some((f: any) => (f.id || f._id) === targetId)
       );
@@ -37,7 +37,7 @@ export function RestaurantHero({ restaurant }: RestaurantHeroProps) {
     }
     
     setIsFavorited(!isFavorited);
-    const rId = (restaurant as any)._id || restaurant.id;
+    const rId = restaurant.id;
     toggleMutation.mutate(rId, {
       onSuccess: (data) => {
         if (data.isFavorite) {
@@ -55,14 +55,22 @@ export function RestaurantHero({ restaurant }: RestaurantHeroProps) {
 
   return (
     <div className="relative h-[40vh] min-h-[300px] w-full lg:h-[50vh]">
-      {/* Cover Image */}
-      <Image
-        src={restaurant.coverImage}
-        alt={restaurant.name}
-        fill
-        priority
-        className="object-cover object-center"
-      />
+      {/* Cover Image: no stock photo when the restaurant has none */}
+      {restaurant.coverImage ? (
+        <Image
+          src={restaurant.coverImage}
+          alt={restaurant.name}
+          fill
+          priority
+          className="object-cover object-center"
+        />
+      ) : (
+        <div
+          className="absolute inset-0 bg-gradient-to-br from-primary-700 via-primary-800 to-slate-900"
+          role="img"
+          aria-label={`${restaurant.name}: chưa có ảnh`}
+        />
+      )}
       
       {/* Gradient Overlay for Text Readability */}
       <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/40 to-transparent" />
@@ -84,7 +92,7 @@ export function RestaurantHero({ restaurant }: RestaurantHeroProps) {
               )}
               {restaurant.isFeatured && (
                 <span className="rounded-full bg-purple-600/90 px-3 py-1 text-xs font-bold text-white backdrop-blur-md shadow flex items-center gap-1">
-                  ✨ AI Đề xuất ưu tiên
+                  ⭐ Nổi bật
                 </span>
               )}
               {restaurant.cuisineTypes?.map((type, idx) => (
@@ -104,8 +112,12 @@ export function RestaurantHero({ restaurant }: RestaurantHeroProps) {
             <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-slate-200">
               <div className="flex items-center gap-1.5 font-medium text-secondary-400">
                 <Star className="h-5 w-5 fill-current" />
-                <span className="text-base text-white">{restaurant.rating}</span>
-                <span className="text-slate-300">({restaurant.reviewCount || 0} đánh giá)</span>
+                {restaurant.rating !== null ? (
+                  <span className="text-base text-white">{restaurant.rating.toFixed(1)}</span>
+                ) : (
+                  <span className="text-base text-slate-300">Chưa có điểm</span>
+                )}
+                <span className="text-slate-300">({restaurant.reviewCount} đánh giá)</span>
               </div>
               <div className="hidden h-1.5 w-1.5 rounded-full bg-slate-500 sm:block" />
               <div className="flex items-center gap-1.5">

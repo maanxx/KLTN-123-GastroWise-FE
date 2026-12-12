@@ -19,6 +19,7 @@
     "src/lib/constants/app.ts",
     "src/lib/constants/restaurant-card.ts",
     "src/lib/utils/restaurantCard.ts",
+    "src/lib/utils/restaurantDetail.ts",
     "src/lib/utils/__tests__/**/*.ts"
   ]
 }

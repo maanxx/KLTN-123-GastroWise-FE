@@ -5,7 +5,7 @@ import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 
-import { BadgeCheck, Clock, Heart, MapPin, Navigation, Sparkles, Star, Wallet } from 'lucide-react';
+import { BadgeCheck, Clock, Heart, MapPin, Navigation, Star, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Card } from '@/components/ui';
@@ -107,8 +107,8 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
       toast.info(`Đã xoá "${name}" khỏi danh sách Yêu thích.`);
     }
   };
-  const placeholderImage = `https://picsum.photos/seed/${rId}/600/400`;
-  const imageSrc = (restaurant as any).avatarUrl || restaurant.cover_image || placeholderImage;
+  // No stock photo: a restaurant without its own image shows a neutral placeholder.
+  const imageSrc: string | null = (restaurant as any).avatarUrl || restaurant.cover_image || null;
   const openingTime = (restaurant as any).openingTime || restaurant.openingTime;
 
   const rating = resolveDisplayRating((restaurant as any).diemTrungBinh, restaurant.rating_avg);
@@ -126,16 +126,26 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
       <Card className="flex h-full flex-col overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg">
         {/* Ảnh: tỷ lệ cố định để mọi card trong lưới/slider cao bằng nhau */}
         <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
-          <Image
-            src={imageSrc}
-            alt={name}
-            fill
-            className={cn(
-              'object-cover transition-transform duration-500 group-hover:scale-105',
-              status === 'closed' && 'grayscale',
-            )}
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
-          />
+          {imageSrc ? (
+            <Image
+              src={imageSrc}
+              alt={name}
+              fill
+              className={cn(
+                'object-cover transition-transform duration-500 group-hover:scale-105',
+                status === 'closed' && 'grayscale',
+              )}
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+            />
+          ) : (
+            <div
+              className="flex h-full w-full items-center justify-center text-xs font-medium text-slate-400 dark:text-slate-500"
+              role="img"
+              aria-label={`${name}: ${t('restaurantCard.noImage', 'Chưa có ảnh')}`}
+            >
+              {t('restaurantCard.noImage', 'Chưa có ảnh')}
+            </div>
+          )}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent" />
 
           {/* Trạng thái hoạt động + AI đề xuất (góc trên trái) */}
@@ -156,8 +166,8 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
             )}
             {isFeatured && (
               <span className="inline-flex items-center gap-1 rounded-full bg-violet-600/95 px-2 py-0.5 text-[11px] font-semibold leading-4 text-white shadow-sm backdrop-blur-sm">
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                {t('restaurantCard.featured', 'AI đề xuất')}
+                <Star className="h-3 w-3 fill-current" aria-hidden="true" />
+                {t('restaurantCard.featured', 'Nổi bật')}
               </span>
             )}
           </div>
