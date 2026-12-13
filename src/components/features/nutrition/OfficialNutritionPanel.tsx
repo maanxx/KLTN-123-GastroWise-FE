@@ -4,6 +4,7 @@ import {
   formatGrams,
   formatNutrientValue,
   MATCH_QUALITY_LABELS,
+  toContributionRows,
 } from '@/lib/utils/nutritionDisplay';
 import type {
   NutritionDishResponse,
@@ -115,13 +116,18 @@ function ContributionsTable({
           </tr>
         </thead>
         <tbody>
-          {contributions.map((line) => (
+          {toContributionRows(contributions).map(({ key, line, occurrence, occurrences }) => (
             <tr
-              key={line.ingredient_id}
+              key={key}
               className="border-t border-emerald-100 align-top dark:border-emerald-900/40"
             >
               <th scope="row" className="py-1.5 pr-3 text-left font-mono font-medium">
                 {line.ingredient_id}
+                {occurrences > 1 && (
+                  <span className="block font-sans text-[11px] font-normal text-slate-500">
+                    dòng {occurrence}/{occurrences} trong công thức
+                  </span>
+                )}
               </th>
               <td className="py-1.5 pr-3 tabular-nums">{formatGrams(line.grams)}</td>
               <td className="py-1.5 pr-3 tabular-nums">

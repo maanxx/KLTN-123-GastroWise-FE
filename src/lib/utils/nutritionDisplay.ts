@@ -3,6 +3,7 @@ import type {
   NutrientValues,
   NutritionDataQuality,
   NutritionDishNutrition,
+  NutritionIngredientContribution,
   NutritionMatchQuality,
   NutritionPortionResult,
 } from '@/lib/validation/schemas/nutrition.schema';
@@ -179,19 +180,59 @@ export function getMentionedIngredients(
   nutrition: NutritionDishNutrition,
   official: boolean,
 ): MentionedIngredients {
-  if (official && nutrition.contributions.length > 0) {
-    return { ids: nutrition.contributions.map((line) => line.ingredient_id), complete: true };
-  }
   const ids: string[] = [];
   const add = (id: string) => {
     if (NUTRITION_CONFIG.KEY_PATTERN.test(id) && !ids.includes(id)) ids.push(id);
   };
+  if (official && nutrition.contributions.length > 0) {
+    // Một nguyên liệu có thể nằm ở nhiều dòng công thức (AI không cấm): danh sách nguyên liệu
+    // chỉ liệt kê mỗi nguyên liệu một lần, theo thứ tự xuất hiện đầu tiên.
+    nutrition.contributions.forEach((line) => add(line.ingredient_id));
+    return { ids, complete: true };
+  }
   Object.keys(nutrition.match_notes).forEach(add);
   nutrition.blockers.forEach((blocker) => {
     const match = BLOCKER_INGREDIENT_PATTERN.exec(blocker);
     if (match) add(match[1]);
   });
   return { ids, complete: false };
+}
+
+export interface ContributionRow {
+  /** Khoá React duy nhất và ổn định: id nguyên liệu + thứ tự dòng của id đó. */
+  key: string;
+  /** Dòng công thức đúng như AI trả, không sửa số. */
+  line: NutritionIngredientContribution;
+  /** Thứ tự (từ 1) của dòng này trong các dòng cùng nguyên liệu. */
+  occurrence: number;
+  /** Số dòng công thức dùng nguyên liệu này (1 = không lặp). */
+  occurrences: number;
+}
+
+/**
+ * Bảng đóng góp của món chính thức: mỗi dòng công thức là một hàng.
+ * Nguyên liệu lặp ở nhiều dòng (ví dụ nước mắm trong nước dùng và nước chấm) giữ nguyên từng
+ * dòng với số AI tính cho dòng đó: KHÔNG cộng gộp (Q164), tổng của món vẫn là `per_100g` /
+ * `per_serving` do AI trả. Hàng lặp được đánh số để phân biệt.
+ */
+export function toContributionRows(
+  contributions: readonly NutritionIngredientContribution[],
+): ContributionRow[] {
+  const totals = new Map<string, number>();
+  contributions.forEach((line) => {
+    totals.set(line.ingredient_id, (totals.get(line.ingredient_id) ?? 0) + 1);
+  });
+  const seen = new Map<string, number>();
+  return contributions.map((line) => {
+    const occurrence = (seen.get(line.ingredient_id) ?? 0) + 1;
+    seen.set(line.ingredient_id, occurrence);
+    return {
+      key: `${line.ingredient_id}#${occurrence}`,
+      line,
+      occurrence,
+      occurrences: totals.get(line.ingredient_id) ?? 1,
+    };
+  });
 }
 
 /** Chỉ hiển thị link nguồn dạng https (tránh `javascript:` hoặc link nội bộ). */

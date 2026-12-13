@@ -19,6 +19,9 @@ import {
 import {
   buildPortionRequest,
   dishListResponseSchema,
+  GRAMS_INPUT_AMBIGUOUS_MESSAGE,
+  GRAMS_INPUT_INVALID_MESSAGE,
+  parseVietnameseDecimal,
   dishResponseSchema,
   ingredientResponseSchema,
   portionRequestSchema,
@@ -259,6 +262,63 @@ describe('portionRequestSchema / buildPortionRequest', () => {
       assert.equal(result.ok, false, grams);
     }
     assert.equal(buildPortionRequest({ ...base, grams: '5000' }).ok, true);
+  });
+
+  it('R2: dấu chấm ngăn cách hàng nghìn kiểu Việt Nam, "1.500" là 1500 g (không phải 1,5 g)', () => {
+    const cases: Array<[string, number]> = [
+      ['1.500', 1500],
+      ['  1.500  ', 1500],
+      ['5.000', 5000],
+      ['1.500,5', 1500.5],
+      ['1500', 1500],
+      ['1,5', 1.5],
+      ['0,5', 0.5],
+      ['0,250', 0.25],
+      ['350,25', 350.25],
+    ];
+    for (const [grams, amount] of cases) {
+      assert.deepEqual(
+        buildPortionRequest({ ...base, grams }),
+        { ok: true, request: { unit: 'grams', amount } },
+        grams,
+      );
+    }
+  });
+
+  it('R2: chuỗi có thể hiểu theo hai cách bị từ chối kèm hướng dẫn, không đoán', () => {
+    for (const grams of ['1,500', '350.5', '1.5', '0.500', '1.50', '5000.5', '1.5000', '01.500']) {
+      assert.deepEqual(
+        buildPortionRequest({ ...base, grams }),
+        { ok: false, message: GRAMS_INPUT_AMBIGUOUS_MESSAGE },
+        grams,
+      );
+    }
+  });
+
+  it('R2: định dạng sai hoặc vượt giới hạn sau khi đọc đúng kiểu Việt Nam', () => {
+    for (const grams of ['1.50.0', '1..500', '1.500.', ',5', '1,5,0', '1 500', '1e3', '-5']) {
+      assert.deepEqual(
+        buildPortionRequest({ ...base, grams }),
+        { ok: false, message: GRAMS_INPUT_INVALID_MESSAGE },
+        grams,
+      );
+    }
+    assert.deepEqual(buildPortionRequest({ ...base, grams: '5.000,5' }), {
+      ok: false,
+      message: 'Số gram tối đa là 5.000.',
+    });
+    assert.deepEqual(buildPortionRequest({ ...base, grams: '50.000' }), {
+      ok: false,
+      message: 'Số gram tối đa là 5.000.',
+    });
+    assert.equal(buildPortionRequest({ ...base, grams: '0,0' }).ok, false);
+  });
+
+  it('R2: parseVietnameseDecimal trả lý do rõ ràng', () => {
+    assert.deepEqual(parseVietnameseDecimal('12.345,678'), { ok: true, value: 12345.678 });
+    assert.deepEqual(parseVietnameseDecimal('1,500'), { ok: false, reason: 'ambiguous' });
+    assert.deepEqual(parseVietnameseDecimal('abc'), { ok: false, reason: 'invalid' });
+    assert.deepEqual(parseVietnameseDecimal(''), { ok: false, reason: 'invalid' });
   });
 
   it('cỡ: bắt buộc chọn S/M/L', () => {

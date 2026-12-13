@@ -95,10 +95,10 @@ export function PortionForm({ onSubmit, isSubmitting, disabledReason }: PortionF
           name="portion-grams"
           label="Số gram"
           inputMode="decimal"
-          placeholder="Ví dụ: 350"
+          placeholder="Ví dụ: 350 hoặc 350,5"
           value={values.grams}
           onChange={(event) => update({ grams: event.target.value })}
-          helperText={`Lớn hơn 0 và tối đa ${formatNutritionNumber(NUTRITION_CONFIG.PORTION_MAX_GRAMS)} g.`}
+          helperText={`Lớn hơn 0 và tối đa ${formatNutritionNumber(NUTRITION_CONFIG.PORTION_MAX_GRAMS)} g. Dấu phẩy là phần thập phân (350,5), dấu chấm ngăn cách hàng nghìn (1.500 = 1500 g).`}
         />
       )}
 

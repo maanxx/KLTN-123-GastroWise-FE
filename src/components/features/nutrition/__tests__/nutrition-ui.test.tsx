@@ -70,6 +70,18 @@ const botChien = dishResponseSchema.parse(DISH_BOT_CHIEN);
 const botChienWithReference = dishResponseSchema.parse(DISH_BOT_CHIEN_WITH_REFERENCE);
 const official = dishResponseSchema.parse(SYNTHETIC_OFFICIAL_DISH_BOT_CHIEN);
 
+/** Món chính thức giả lập có `egg_raw` ở 2 dòng công thức (AI không cấm nguyên liệu lặp). */
+function officialDishWithRepeatedEgg(): any {
+  const copy = JSON.parse(JSON.stringify(SYNTHETIC_OFFICIAL_DISH_BOT_CHIEN));
+  const egg = copy.nutrition.contributions.find((line: any) => line.ingredient_id === 'egg_raw');
+  copy.nutrition.contributions.push({
+    ...JSON.parse(JSON.stringify(egg)),
+    grams: 20,
+    nutrients: { energy_kcal: 30, protein_g: 2.4, carbs_g: 0.2, fat_g: 2 },
+  });
+  return copy;
+}
+
 /** Số FNDDS của phở (77 kcal, 5,81 g đạm...) và vài tích giả định theo khẩu phần. */
 const PHO_REFERENCE_NUMBERS = [/77 kcal/, /5,81/, /3,33/];
 const COMPUTED_FROM_REFERENCE = [/188,65/, /269,5/, /14,23/];
@@ -127,6 +139,19 @@ describe('Dữ liệu chính thức', () => {
     assert.match(shown, /Tổng khối lượng công thức đã cân: 200 g/);
     assert.match(shown, /water 50 g 0 kcal 0 g 0 g 0 g/);
     assert.match(shown, /Chưa áp dụng hệ số hao hụt khi nấu/);
+  });
+
+  it('R1: nguyên liệu lặp ở 2 dòng công thức: 2 hàng với đúng số AI trả, đánh số dòng, không cộng gộp', () => {
+    const repeated = dishResponseSchema.parse(officialDishWithRepeatedEgg());
+    const markup = html(<OfficialNutritionPanel dish={repeated} />);
+    const shown = text(markup);
+    const contributionRows = markup.match(/<th scope="row" class="[^"]*font-mono[^"]*"/g) ?? [];
+    assert.equal(contributionRows.length, repeated.nutrition.contributions.length);
+    assert.match(shown, /egg_raw dòng 1\/2 trong công thức 50 g 75 kcal 6 g 0,5 g 5 g/);
+    assert.match(shown, /egg_raw dòng 2\/2 trong công thức 20 g 30 kcal 2,4 g 0,2 g 2 g/);
+    assert.match(shown, /rice_flour 100 g/);
+    assert.doesNotMatch(shown, /rice_flour dòng/);
+    assert.doesNotMatch(shown, /70 g|105 kcal/);
   });
 
   it('chỉ số null trong món chính thức hiển thị "Chưa có", không thành 0', () => {
@@ -310,6 +335,15 @@ describe('Khẩu phần', () => {
     assert.match(shown, /Theo số gram.*Theo cỡ \(S, M, L\).*Theo số phần/);
     assert.match(shown, /Số gram/);
     assert.match(shown, /tối đa 5\.000 g/);
+    // R2: helper text nói rõ cùng quy ước với parser (vi-VN).
+    assert.match(
+      shown,
+      /Dấu phẩy là phần thập phân \(350,5\), dấu chấm ngăn cách hàng nghìn \(1\.500 = 1500 g\)/,
+    );
+    assert.match(
+      html(<PortionForm onSubmit={noop} isSubmitting={false} disabledReason={null} />),
+      /placeholder="Ví dụ: 350 hoặc 350,5"/,
+    );
     assert.match(shown, /Xem dinh dưỡng cho khẩu phần/);
 
     const locked = html(
@@ -357,6 +391,21 @@ describe('Nguyên liệu (Q170)', () => {
     );
     assert.match(shown, /Nguyên liệu trong công thức/);
     assert.doesNotMatch(shown, /không đầy đủ/);
+  });
+
+  it('R1: nguyên liệu lặp trong công thức chính thức chỉ hiện một mục', () => {
+    const repeated = dishResponseSchema.parse(officialDishWithRepeatedEgg());
+    const markup = html(
+      <IngredientMentions
+        ingredients={getMentionedIngredients(repeated.nutrition, repeated.official)}
+        matchNotes={repeated.nutrition.match_notes}
+        selectedId="egg_raw"
+        onToggle={noop}
+      />,
+    );
+    assert.equal((markup.match(/<li /g) ?? []).length, 3);
+    assert.equal((text(markup).match(/egg_raw/g) ?? []).length, 1);
+    assert.equal((markup.match(/aria-expanded="true"/g) ?? []).length, 1);
   });
 
   it('chi tiết nguyên liệu: proxy không có số; official có số', () => {

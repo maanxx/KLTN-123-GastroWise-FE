@@ -244,6 +244,8 @@ export const ingredientResponseSchema = z
   });
 
 const MAX_GRAMS = NUTRITION_CONFIG.PORTION_MAX_GRAMS;
+/** "5.000": cùng kiểu số vi-VN với helper text và kết quả hiển thị. */
+const MAX_GRAMS_TEXT = new Intl.NumberFormat('vi-VN').format(MAX_GRAMS);
 const MIN_COUNT = NUTRITION_CONFIG.PORTION_MIN_COUNT;
 const MAX_COUNT = NUTRITION_CONFIG.PORTION_MAX_COUNT;
 
@@ -258,7 +260,7 @@ export const portionRequestSchema = z.discriminatedUnion('unit', [
         .number({ invalid_type_error: 'Số gram phải là một số.' })
         .finite('Số gram phải là một số.')
         .gt(0, 'Số gram phải lớn hơn 0.')
-        .lte(MAX_GRAMS, `Số gram tối đa là ${MAX_GRAMS}.`),
+        .lte(MAX_GRAMS, `Số gram tối đa là ${MAX_GRAMS_TEXT}.`),
     })
     .strict(),
   z
@@ -292,19 +294,56 @@ export interface PortionFormValues {
 export type PortionFormResult =
   { ok: true; request: NutritionPortionRequest } | { ok: false; message: string };
 
-/** Chuỗi số thập phân không âm, chấp nhận dấu phẩy kiểu Việt Nam ("350,5"). */
-function parseDecimalText(text: string): number | null {
-  const normalized = text.trim().replace(',', '.');
-  return /^\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : null;
+export type VietnameseDecimalResult =
+  { ok: true; value: number } | { ok: false; reason: 'invalid' | 'ambiguous' };
+
+const PLAIN_INTEGER = /^\d+$/;
+const DECIMAL_COMMA = /^\d+,\d+$/;
+/** "1.500", "12.500,5": dấu chấm ngăn cách hàng nghìn, nhóm đầu không bắt đầu bằng 0. */
+const GROUPED_THOUSANDS = /^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/;
+/** "1,500": kiểu Việt Nam là 1,5; kiểu Anh là 1500. */
+const COMMA_THREE_DECIMALS = /^[1-9]\d{0,2},\d{3}$/;
+/** "350.5", "1.5", "0.500": kiểu Anh là số thập phân, không phải nhóm hàng nghìn hợp lệ. */
+const DOT_DECIMAL = /^\d+\.\d+$/;
+
+/**
+ * Đọc số người dùng nhập theo đúng quy ước số hiển thị trong giao diện (vi-VN):
+ * dấu phẩy là phần thập phân ("350,5"), dấu chấm ngăn cách hàng nghìn ("1.500" = 1500).
+ * Chuỗi có thể hiểu theo hai cách ("1,500", "350.5") bị từ chối để người dùng nhập lại,
+ * không bao giờ đoán (tránh gửi 1,5 g khi người dùng muốn 1500 g).
+ */
+export function parseVietnameseDecimal(text: string): VietnameseDecimalResult {
+  const value = text.trim();
+  if (PLAIN_INTEGER.test(value)) return { ok: true, value: Number(value) };
+  if (GROUPED_THOUSANDS.test(value)) {
+    return { ok: true, value: Number(value.replace(/\./g, '').replace(',', '.')) };
+  }
+  if (COMMA_THREE_DECIMALS.test(value) || DOT_DECIMAL.test(value)) {
+    return { ok: false, reason: 'ambiguous' };
+  }
+  if (DECIMAL_COMMA.test(value)) return { ok: true, value: Number(value.replace(',', '.')) };
+  return { ok: false, reason: 'invalid' };
 }
+
+export const GRAMS_INPUT_INVALID_MESSAGE = 'Hãy nhập số gram (ví dụ 350 hoặc 350,5).';
+export const GRAMS_INPUT_AMBIGUOUS_MESSAGE =
+  'Số này có thể hiểu theo hai cách. Dùng dấu phẩy cho phần thập phân (350,5) và dấu chấm (hoặc không dấu) cho hàng nghìn (1.500 hoặc 1500).';
 
 /** Chuyển form thành body hợp lệ. Sai thì trả thông báo tiếng Việt, không gửi request. */
 export function buildPortionRequest(values: PortionFormValues): PortionFormResult {
   let candidate: unknown;
   if (values.unit === 'grams') {
-    const amount = parseDecimalText(values.grams);
-    if (amount === null) return { ok: false, message: 'Hãy nhập số gram (ví dụ 350).' };
-    candidate = { unit: 'grams', amount };
+    const parsed = parseVietnameseDecimal(values.grams);
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        message:
+          parsed.reason === 'ambiguous'
+            ? GRAMS_INPUT_AMBIGUOUS_MESSAGE
+            : GRAMS_INPUT_INVALID_MESSAGE,
+      };
+    }
+    candidate = { unit: 'grams', amount: parsed.value };
   } else if (values.unit === 'size') {
     if (values.size === '') return { ok: false, message: 'Hãy chọn cỡ S, M hoặc L.' };
     candidate = { unit: 'size', size: values.size };

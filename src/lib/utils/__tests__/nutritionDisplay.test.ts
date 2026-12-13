@@ -13,6 +13,7 @@ import {
   getMentionedIngredients,
   NOT_AVAILABLE_TEXT,
   safeExternalUrl,
+  toContributionRows,
   translateNutritionText,
 } from '../nutritionDisplay';
 import { buildPathWithDishKey, readDishKeyFromSearch } from '../nutritionUrl';
@@ -118,6 +119,62 @@ describe('getMentionedIngredients (Q170)', () => {
       ids: ['rice_flour', 'egg_raw', 'water'],
       complete: true,
     });
+  });
+
+  it('R1: món chính thức có nguyên liệu lặp ở nhiều dòng: mỗi nguyên liệu một mục, giữ thứ tự', () => {
+    const dish = dishResponseSchema.parse(officialDishWithRepeatedEgg());
+    assert.deepEqual(getMentionedIngredients(dish.nutrition, dish.official), {
+      ids: ['rice_flour', 'egg_raw', 'water'],
+      complete: true,
+    });
+  });
+});
+
+/** Bản sao món chính thức giả lập, thêm dòng công thức thứ hai dùng `egg_raw` ở cuối. */
+function officialDishWithRepeatedEgg(): any {
+  const copy = JSON.parse(JSON.stringify(SYNTHETIC_OFFICIAL_DISH_BOT_CHIEN));
+  const egg = copy.nutrition.contributions.find((line: any) => line.ingredient_id === 'egg_raw');
+  copy.nutrition.contributions.push({
+    ...JSON.parse(JSON.stringify(egg)),
+    grams: 20,
+    nutrients: { energy_kcal: 30, protein_g: 2.4, carbs_g: 0.2, fat_g: 2 },
+  });
+  return copy;
+}
+
+describe('toContributionRows (R1)', () => {
+  it('không lặp: một hàng mỗi dòng, key duy nhất, 1/1', () => {
+    const official = dishResponseSchema.parse(SYNTHETIC_OFFICIAL_DISH_BOT_CHIEN);
+    const rows = toContributionRows(official.nutrition.contributions);
+    assert.deepEqual(
+      rows.map((row) => [row.key, row.occurrence, row.occurrences]),
+      [
+        ['rice_flour#1', 1, 1],
+        ['egg_raw#1', 1, 1],
+        ['water#1', 1, 1],
+      ],
+    );
+  });
+
+  it('nguyên liệu lặp: giữ mọi dòng với đúng số AI trả, không cộng gộp, key không trùng', () => {
+    const dish = dishResponseSchema.parse(officialDishWithRepeatedEgg());
+    const rows = toContributionRows(dish.nutrition.contributions);
+    assert.equal(rows.length, dish.nutrition.contributions.length);
+    assert.equal(new Set(rows.map((row) => row.key)).size, rows.length);
+    rows.forEach((row, index) => assert.equal(row.line, dish.nutrition.contributions[index]));
+    const eggs = rows.filter((row) => row.line.ingredient_id === 'egg_raw');
+    assert.deepEqual(
+      eggs.map((row) => [row.key, row.occurrence, row.occurrences, row.line.grams]),
+      [
+        ['egg_raw#1', 1, 2, 50],
+        ['egg_raw#2', 2, 2, 20],
+      ],
+    );
+    assert.equal(eggs[1].line.nutrients.energy_kcal, 30);
+  });
+
+  it('danh sách rỗng', () => {
+    assert.deepEqual(toContributionRows([]), []);
   });
 });
 
