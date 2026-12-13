@@ -8,7 +8,8 @@
     "moduleResolution": "node",
     "declaration": false,
     "incremental": false,
-    "sourceMap": false
+    "sourceMap": false,
+    "jsx": "react-jsx"
   },
   "include": [
     "src/lib/api/config.ts",
@@ -20,6 +21,10 @@
     "src/lib/constants/restaurant-card.ts",
     "src/lib/utils/restaurantCard.ts",
     "src/lib/utils/restaurantDetail.ts",
-    "src/lib/utils/__tests__/**/*.ts"
+    "src/lib/utils/__tests__/**/*.ts",
+    "src/hooks/__tests__/**/*.ts",
+    "src/hooks/__tests__/**/*.tsx",
+    "src/components/features/nutrition/__tests__/**/*.ts",
+    "src/components/features/nutrition/__tests__/**/*.tsx"
   ]
 }
