@@ -19,6 +19,7 @@ import {
   SearchX,
 } from 'lucide-react';
 
+import { NutritionLookupSection } from '@/components/features/nutrition/NutritionLookupSection';
 import { RestaurantCard } from '@/components/features/restaurant/RestaurantCard';
 import { Button, Card } from '@/components/ui';
 
@@ -345,6 +346,9 @@ export default function AiNutriPage() {
             </div>
           </div>
         )}
+
+        {/* AI Nutrition (nghiệp vụ B): tra cứu dinh dưỡng theo món, độc lập với luồng ảnh ở trên */}
+        <NutritionLookupSection />
       </div>
     </div>
   );
