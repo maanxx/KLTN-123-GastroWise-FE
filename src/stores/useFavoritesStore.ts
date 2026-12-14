@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { migrateFavoritesStorage } from '@/lib/utils/favoritesMigration';
+
 export interface FavoriteRestaurant {
   id: string;
   name: string;
@@ -24,28 +26,8 @@ interface FavoritesStore {
 export const useFavoritesStore = create<FavoritesStore>()(
   persist(
     (set, get) => ({
-      favorites: [
-        {
-          id: '6a7d8da3c8148b897824b164',
-          name: 'Phở Thìn Bờ Hồ - Chi Nhánh Đặc Biệt',
-          address: '13 Lò Đúc, Phạm Đình Hổ, Hai Bà Trưng, Hà Nội',
-          image: 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?auto=format&fit=crop&w=800&q=80',
-          rating: 4.8,
-          priceRange: '50.000đ - 120.000đ',
-          tags: ['MÓN NƯỚC', 'phở', 'hà nội'],
-          district: 'Hai Bà Trưng',
-        },
-        {
-          id: '6a7d8da3c8148b897824b11b',
-          name: 'Cơm Tấm Ba Gái - Sài Gòn Chuẩn Vị',
-          address: '236 Đinh Tiên Hoàng, Đa Kao, Quận 1, TPHCM',
-          image: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80',
-          rating: 4.9,
-          priceRange: '45.000đ - 85.000đ',
-          tags: ['CƠM', 'cơm tấm', 'sài gòn'],
-          district: 'Quận 1',
-        },
-      ],
+      // Phiên 52 (R01): không khởi tạo sẵn quán mẫu (trước đây có 2 quán với ảnh stock, điểm 4.8/4.9).
+      favorites: [],
 
       addFavorite: (restaurant) => {
         set((state) => {
@@ -81,6 +63,9 @@ export const useFavoritesStore = create<FavoritesStore>()(
     }),
     {
       name: 'gastrowise-favorites-storage',
+      version: 1,
+      migrate: (persisted, version) =>
+        migrateFavoritesStorage(persisted, version) as unknown as FavoritesStore,
     }
   )
 );

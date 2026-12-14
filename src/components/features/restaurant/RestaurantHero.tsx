@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui';
-import type { RestaurantDetail } from '@/lib/utils/restaurantDetail';
+import { RESTAURANT_MISSING_LABELS, type RestaurantDetail } from '@/lib/utils/restaurantDetail';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useGetFavorites, useToggleFavorite } from '@/hooks/queries/useFavorite';
 
@@ -106,7 +106,7 @@ export function RestaurantHero({ restaurant }: RestaurantHeroProps) {
             </div>
             
             <h1 className="font-heading text-3xl font-bold tracking-tight md:text-4xl lg:text-5xl">
-              {restaurant.name}
+              {restaurant.name || RESTAURANT_MISSING_LABELS.name}
             </h1>
             
             <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-slate-200">
@@ -122,7 +122,9 @@ export function RestaurantHero({ restaurant }: RestaurantHeroProps) {
               <div className="hidden h-1.5 w-1.5 rounded-full bg-slate-500 sm:block" />
               <div className="flex items-center gap-1.5">
                 <MapPin className="h-4 w-4" />
-                <span className="line-clamp-1 max-w-[250px]">{restaurant.address}</span>
+                <span className="line-clamp-1 max-w-[250px]">
+                  {restaurant.address || RESTAURANT_MISSING_LABELS.address}
+                </span>
               </div>
             </div>
           </div>

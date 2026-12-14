@@ -1,4 +1,4 @@
-import { resolveDisplayRating } from './restaurantCard';
+import { formatPriceRange, resolveRestaurantRating } from './restaurantCard';
 
 /**
  * Trang chi tiết quán chỉ hiển thị dữ liệu có thật: thiếu dữ liệu thì trả `null` / chuỗi rỗng
@@ -36,9 +36,13 @@ export interface RestaurantDetail {
   cuisineTypes: string[];
   description: string;
   phone: string | null;
+  /** Khoảng giá đã định dạng, hoặc `null` khi Core không có giá (phiên 52, Q112). */
+  priceRange: string | null;
   shopeeUrl: string | null;
   openTime: string | null;
   closeTime: string | null;
+  /** Giờ mở cửa nguyên văn khi không đọc được dạng "HH:MM - HH:MM", để không làm mất dữ liệu thật. */
+  openingHoursText: string | null;
   status: string | null;
   isVerified: boolean;
   isFeatured: boolean;
@@ -47,6 +51,32 @@ export interface RestaurantDetail {
 }
 
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/** Nhãn khi thiếu dữ liệu (phiên 52, Q112): trung tính, không bịa giá trị thay thế. */
+export const RESTAURANT_MISSING_LABELS = {
+  name: 'Chưa có tên nhà hàng',
+  address: 'Chưa có địa chỉ',
+  price: 'Chưa có thông tin giá',
+  hours: 'Chưa có giờ hoạt động',
+  phone: 'Chưa có số điện thoại',
+} as const;
+
+/**
+ * Số dùng để gọi: 8–15 chữ số, cho phép `+` ở đầu và khoảng trắng, `.`, `-`, `()`.
+ * Không hợp lệ hoặc thiếu → `null` (không dựng link `tel:` từ dữ liệu rỗng).
+ */
+export function normalizePhoneForDial(value: unknown): string | null {
+  const t = text(value);
+  if (!t || !/^\+?[\d\s.\-()]+$/.test(t)) return null;
+  const digits = t.replace(/\D/g, '');
+  if (digits.length < 8 || digits.length > 15) return null;
+  return t.startsWith('+') ? `+${digits}` : digits;
+}
+
+export function toTelHref(phone: unknown): string | null {
+  const dial = normalizePhoneForDial(phone);
+  return dial ? `tel:${dial}` : null;
+}
 
 /** "07:00 - 21:30" → ["07:00", "21:30"]; anything else → nulls. */
 export function parseOpeningHours(value: unknown): [string | null, string | null] {
@@ -82,7 +112,8 @@ function shopeeUrl(urlGoc: unknown): string | null {
 }
 
 export function toRestaurantDetail(api: any, menu: any[] = [], reviews: any[] = []): RestaurantDetail {
-  const [openTime, closeTime] = parseOpeningHours(api.openingTime ?? api.gioMoCua);
+  const rawHours = text(api.openingTime) || text(api.gioMoCua) || text(api.openingHours);
+  const [openTime, closeTime] = parseOpeningHours(rawHours);
   return {
     id: String(api._id || api.id),
     name: text(api.tenQuan) || text(api.name),
@@ -90,14 +121,16 @@ export function toRestaurantDetail(api: any, menu: any[] = [], reviews: any[] = 
     lat: api.lat,
     lng: api.lon ?? api.lng,
     coverImage: text(api.avatarUrl) || text(api.cover_image) || null,
-    rating: resolveDisplayRating(api.diemTrungBinh, api.rating),
+    rating: resolveRestaurantRating(api),
     reviewCount: Math.max(0, Number(api.reviewsCount) || 0),
     cuisineTypes: parseTags(api.tags),
     description: text(api.description),
-    phone: text(api.contactPhone) || null,
+    phone: text(api.contactPhone) || text(api.phone) || null,
+    priceRange: formatPriceRange(text(api.giaCa) || text(api.priceRange)),
     shopeeUrl: shopeeUrl(api.urlGoc),
     openTime,
     closeTime,
+    openingHoursText: openTime && closeTime ? null : rawHours || null,
     status: text(api.status) || null,
     isVerified: Boolean(api.isVerified),
     isFeatured: Boolean(api.isFeatured),

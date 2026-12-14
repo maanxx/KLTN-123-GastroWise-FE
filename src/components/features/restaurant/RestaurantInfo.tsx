@@ -1,11 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { Clock, MapPin, Phone } from 'lucide-react';
+import { Clock, MapPin, Phone, Wallet } from 'lucide-react';
 
 import { Card } from '@/components/ui';
 import { BookingModal } from './BookingModal';
-import type { RestaurantDetail } from '@/lib/utils/restaurantDetail';
+import {
+  RESTAURANT_MISSING_LABELS,
+  toTelHref,
+  type RestaurantDetail,
+} from '@/lib/utils/restaurantDetail';
 
 import dynamic from 'next/dynamic';
 
@@ -24,6 +28,11 @@ interface RestaurantInfoProps {
 
 export function RestaurantInfo({ restaurant }: RestaurantInfoProps) {
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
+  const telHref = toTelHref(restaurant.phone);
+  const hoursText =
+    restaurant.openTime && restaurant.closeTime
+      ? `${restaurant.openTime} - ${restaurant.closeTime}`
+      : restaurant.openingHoursText;
 
   return (
     <>
@@ -50,9 +59,13 @@ export function RestaurantInfo({ restaurant }: RestaurantInfoProps) {
           <div className="flex items-start gap-3">
             <MapPin className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                {restaurant.address}
-              </p>
+              {restaurant.address ? (
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  {restaurant.address}
+                </p>
+              ) : (
+                <p className="text-sm text-slate-500">{RESTAURANT_MISSING_LABELS.address}</p>
+              )}
             </div>
           </div>
 
@@ -60,11 +73,11 @@ export function RestaurantInfo({ restaurant }: RestaurantInfoProps) {
           <div className="flex items-start gap-3">
             <Clock className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                {restaurant.openTime && restaurant.closeTime
-                  ? `${restaurant.openTime} - ${restaurant.closeTime}`
-                  : 'Chưa có giờ mở cửa'}
-              </p>
+              {hoursText ? (
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{hoursText}</p>
+              ) : (
+                <p className="text-sm text-slate-500">{RESTAURANT_MISSING_LABELS.hours}</p>
+              )}
               {/* Only the stored status; opening hours alone do not tell whether it is open now. */}
               {restaurant.status === 'open' && (
                 <p className="text-xs text-green-600 font-medium mt-1">Đang hoạt động</p>
@@ -79,15 +92,32 @@ export function RestaurantInfo({ restaurant }: RestaurantInfoProps) {
           <div className="flex items-start gap-3">
             <Phone className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
             <div>
-              {restaurant.phone ? (
+              {restaurant.phone && telHref ? (
                 <a
-                  href={`tel:${restaurant.phone}`}
+                  href={telHref}
                   className="text-sm font-bold text-primary-600 dark:text-primary-400 hover:underline"
                 >
                   {restaurant.phone}
                 </a>
+              ) : restaurant.phone ? (
+                // Số không đúng định dạng: vẫn hiện nguyên văn nhưng không tạo link gọi.
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{restaurant.phone}</p>
               ) : (
-                <p className="text-sm text-slate-500">Chưa có số điện thoại</p>
+                <p className="text-sm text-slate-500">{RESTAURANT_MISSING_LABELS.phone}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Mức giá */}
+          <div className="flex items-start gap-3">
+            <Wallet className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
+            <div>
+              {restaurant.priceRange ? (
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  {restaurant.priceRange}
+                </p>
+              ) : (
+                <p className="text-sm text-slate-500">{RESTAURANT_MISSING_LABELS.price}</p>
               )}
             </div>
           </div>

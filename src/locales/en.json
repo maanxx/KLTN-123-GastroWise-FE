@@ -183,6 +183,8 @@
   "restaurantCard.moreTags": "{count} more tags",
   "restaurantCard.address": "Address",
   "restaurantCard.noAddress": "Address not available yet",
+  "restaurantCard.noPrice": "No price information yet",
+  "restaurantCard.noName": "Restaurant name not available yet",
   "restaurantCard.price": "Price range",
   "restaurantCard.openingTime": "Opening hours",
   "restaurantCard.distance": "Distance"

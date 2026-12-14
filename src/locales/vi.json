@@ -187,6 +187,8 @@
   "restaurantCard.moreTags": "Thêm {count} tag khác",
   "restaurantCard.address": "Địa chỉ",
   "restaurantCard.noAddress": "Đang cập nhật địa chỉ",
+  "restaurantCard.noPrice": "Chưa có thông tin giá",
+  "restaurantCard.noName": "Chưa có tên nhà hàng",
   "restaurantCard.price": "Mức giá",
   "restaurantCard.openingTime": "Giờ mở cửa",
   "restaurantCard.distance": "Khoảng cách"

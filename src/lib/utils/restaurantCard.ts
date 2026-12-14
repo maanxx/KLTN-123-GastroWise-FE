@@ -114,6 +114,18 @@ export function resolveDisplayRating(...candidates: unknown[]): number | null {
   return null;
 }
 
+/**
+ * Điểm của một quán (thang 5) theo DTO Core, hoặc `null` khi quán chưa có điểm thật.
+ * Core đánh dấu "chưa có điểm" bằng `ratingSource: 'none'` hoặc `ratingScale: 'default'`
+ * và khi đó vẫn gửi điểm trung tính 3.0: không được hiển thị con số này (phiên 52, R01/Q184).
+ */
+export function resolveRestaurantRating(restaurant: unknown): number | null {
+  if (!restaurant || typeof restaurant !== 'object') return null;
+  const r = restaurant as Record<string, unknown>;
+  if (r.ratingSource === 'none' || r.ratingScale === 'default') return null;
+  return resolveDisplayRating(r.diemTrungBinh, r.rating, r.rating_avg);
+}
+
 // Cùng tuỳ chọn với `formatCurrency` (src/lib/utils/format.ts) để định dạng tiền nhất quán.
 const currencyFormatter = new Intl.NumberFormat(APP_CONFIG.LOCALE, {
   style: 'currency',
