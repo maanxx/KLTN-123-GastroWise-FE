@@ -178,7 +178,7 @@ export function RestaurantMenu({ menu, restaurantId, restaurantName }: Restauran
                               price: item.price,
                               image: item.image || item.imageUrl,
                               restaurantId: restaurantId || 'rest-default',
-                              restaurantName: restaurantName || 'Nhà Hàng GastroWise',
+                              restaurantName: restaurantName || '',
                             });
                             toast.success(`Đã thêm "${item.name}" vào giỏ hàng!`);
                           }}

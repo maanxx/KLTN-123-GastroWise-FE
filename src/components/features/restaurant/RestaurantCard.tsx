@@ -18,7 +18,8 @@ import type { RestaurantStatus } from '@/lib/constants/restaurant-card';
 import { cn, formatDistance } from '@/lib/utils';
 import {
   formatPriceRange,
-  resolveDisplayRating,
+  parseRestaurantTags,
+  resolveRestaurantRating,
   resolveRestaurantStatus,
 } from '@/lib/utils/restaurantCard';
 import { getRestaurantUrl } from '@/lib/utils/slug';
@@ -57,7 +58,8 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
   const [isFavorited, setIsFavorited] = useState(false);
 
   const rId = (restaurant as any)._id || restaurant.id;
-  const name = (restaurant as any).tenQuan || restaurant.name;
+  const name: string = ((restaurant as any).tenQuan || restaurant.name || '').trim();
+  const displayName = name || t('restaurantCard.noName', 'Chưa có tên nhà hàng');
   const address = (restaurant as any).diaChi || restaurant.address;
   const priceRange = (restaurant as any).priceRange || restaurant.priceRange;
   const isVerified = Boolean((restaurant as any).isVerified);
@@ -78,11 +80,12 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
 
     const newFavState = toggleLocalFavorite({
       id: rId,
+      // Phiên 52 (R01/Q184): chỉ lưu dữ liệu thật, không lưu địa chỉ/giá/điểm/tag mặc định.
       name,
-      address: address || 'Việt Nam',
-      priceRange: priceRange || '40.000đ - 100.000đ',
-      rating: (restaurant as any).diemTrungBinh || restaurant.rating_avg || 4.8,
-      tags: [(restaurant as any).tags || 'Món Việt'],
+      address: address || '',
+      priceRange: priceRange || undefined,
+      rating: resolveRestaurantRating(restaurant) ?? undefined,
+      tags: parseRestaurantTags((restaurant as any).tags || restaurant.cuisine),
     });
 
     setIsFavorited(newFavState);
@@ -111,7 +114,7 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
   const imageSrc: string | null = (restaurant as any).avatarUrl || restaurant.cover_image || null;
   const openingTime = (restaurant as any).openingTime || restaurant.openingTime;
 
-  const rating = resolveDisplayRating((restaurant as any).diemTrungBinh, restaurant.rating_avg);
+  const rating = resolveRestaurantRating(restaurant);
   const reviewsCount = Number((restaurant as any).reviewsCount) || 0;
   const formattedPrice = formatPriceRange(priceRange);
   const distanceMeters = Number(restaurant.distance_m);
@@ -129,7 +132,7 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
           {imageSrc ? (
             <Image
               src={imageSrc}
-              alt={name}
+              alt={displayName}
               fill
               className={cn(
                 'object-cover transition-transform duration-500 group-hover:scale-105',
@@ -141,7 +144,7 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
             <div
               className="flex h-full w-full items-center justify-center text-xs font-medium text-slate-400 dark:text-slate-500"
               role="img"
-              aria-label={`${name}: ${t('restaurantCard.noImage', 'Chưa có ảnh')}`}
+              aria-label={`${displayName}: ${t('restaurantCard.noImage', 'Chưa có ảnh')}`}
             >
               {t('restaurantCard.noImage', 'Chưa có ảnh')}
             </div>
@@ -213,9 +216,9 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
           <div className="flex items-start gap-1">
             <h3
               className="line-clamp-2 min-h-[2.5rem] flex-1 font-heading text-[15px] font-semibold leading-5 text-slate-900 dark:text-slate-100"
-              title={name}
+              title={displayName}
             >
-              {name}
+              {displayName}
             </h3>
             {isVerified && (
               <span
@@ -254,30 +257,30 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, acti
             </p>
           )}
 
-          {/* Giá + khoảng cách: dồn xuống đáy card */}
-          {(formattedPrice || hasDistance) && (
-            <div className="mt-auto flex min-w-0 items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[13px] dark:border-slate-800">
-              {formattedPrice ? (
-                <span className="flex min-w-0 items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
-                  <Wallet
-                    className="h-3.5 w-3.5 flex-shrink-0 text-primary-600"
-                    aria-hidden="true"
-                  />
-                  <span className="sr-only">{t('restaurantCard.price', 'Mức giá')}: </span>
-                  <span className="truncate">{formattedPrice}</span>
+          {/* Giá + khoảng cách: dồn xuống đáy card; thiếu giá thì ghi "Chưa có thông tin giá" (Q112) */}
+          <div className="mt-auto flex min-w-0 items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[13px] dark:border-slate-800">
+            {formattedPrice ? (
+              <span className="flex min-w-0 items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                <Wallet className="h-3.5 w-3.5 flex-shrink-0 text-primary-600" aria-hidden="true" />
+                <span className="sr-only">{t('restaurantCard.price', 'Mức giá')}: </span>
+                <span className="truncate">{formattedPrice}</span>
+              </span>
+            ) : (
+              <span className="flex min-w-0 items-center gap-1.5 text-slate-400 dark:text-slate-500">
+                <Wallet className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {t('restaurantCard.noPrice', 'Chưa có thông tin giá')}
                 </span>
-              ) : (
-                <span />
-              )}
-              {hasDistance && (
-                <span className="flex flex-shrink-0 items-center gap-1 font-medium text-primary-600">
-                  <Navigation className="h-3 w-3" aria-hidden="true" />
-                  <span className="sr-only">{t('restaurantCard.distance', 'Khoảng cách')}: </span>
-                  {formatDistance(distanceMeters)}
-                </span>
-              )}
-            </div>
-          )}
+              </span>
+            )}
+            {hasDistance && (
+              <span className="flex flex-shrink-0 items-center gap-1 font-medium text-primary-600">
+                <Navigation className="h-3 w-3" aria-hidden="true" />
+                <span className="sr-only">{t('restaurantCard.distance', 'Khoảng cách')}: </span>
+                {formatDistance(distanceMeters)}
+              </span>
+            )}
+          </div>
         </div>
       </Card>
     </Link>

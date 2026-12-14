@@ -21,6 +21,7 @@
     "src/lib/constants/restaurant-card.ts",
     "src/lib/utils/restaurantCard.ts",
     "src/lib/utils/restaurantDetail.ts",
+    "src/lib/utils/favoritesMigration.ts",
     "src/lib/utils/__tests__/**/*.ts",
     "src/hooks/__tests__/**/*.ts",
     "src/hooks/__tests__/**/*.tsx",
