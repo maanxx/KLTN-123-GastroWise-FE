@@ -11,6 +11,8 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { AiTasteDnaCard } from '@/components/features/preferences/AiTasteDnaCard';
 import { performUserLogout } from '@/lib/api/axiosClient';
 import { getAuthToken } from '@/lib/utils/storage';
+import { ROUTES } from '@/lib/constants';
+import Link from 'next/link';
 
 export default function ProfilePage() {
   const { data: profileResponse, isLoading, isError } = useGetProfile();
@@ -240,6 +242,13 @@ export default function ProfilePage() {
         {/* Tab Content */}
         {activeTab === 'taste-dna' && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div className="mb-4 flex justify-end">
+              <Link href={ROUTES.TASTE_DNA}>
+                <Button variant="outline" size="sm" className="rounded-full">
+                  Chỉnh khẩu vị
+                </Button>
+              </Link>
+            </div>
             <AiTasteDnaCard preferences={user.preferences || []} savedCount={user.savedRestaurants?.length || 0} />
           </div>
         )}

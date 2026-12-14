@@ -25,6 +25,8 @@
     "src/hooks/__tests__/**/*.ts",
     "src/hooks/__tests__/**/*.tsx",
     "src/components/features/nutrition/__tests__/**/*.ts",
-    "src/components/features/nutrition/__tests__/**/*.tsx"
+    "src/components/features/nutrition/__tests__/**/*.tsx",
+    "src/components/features/taste-dna/__tests__/**/*.ts",
+    "src/components/features/taste-dna/__tests__/**/*.tsx"
   ]
 }
