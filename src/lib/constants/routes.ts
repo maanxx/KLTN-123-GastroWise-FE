@@ -16,6 +16,8 @@ export const ROUTES = {
   HISTORY: '/history',
   STATISTICS: '/statistics',
   PROFILE: '/profile',
+  /** Thiết lập khẩu vị (Taste DNA). KHÁC `PREFERENCES` (wizard Tạo lộ trình). */
+  TASTE_DNA: '/profile/taste-dna',
 } as const;
 
 /**
@@ -36,4 +38,5 @@ export const PROTECTED_ROUTES = [
   ROUTES.HISTORY,
   ROUTES.STATISTICS,
   ROUTES.PROFILE,
+  ROUTES.TASTE_DNA,
 ] as const;
